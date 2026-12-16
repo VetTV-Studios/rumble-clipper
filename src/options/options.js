@@ -3,11 +3,15 @@
   'use strict';
   var U = window.RCUtil, DB = window.RCDB, SET = window.RCSettings;
   var $ = function (id) { return document.getElementById(id); };
-  var FIELDS = ['clipLengthSec', 'bufferSec', 'defaultFormat', 'defaultLayout', 'quality', 'filenameTemplate', 'hashtags'];
-  var CHECKS = ['bufferEnabled', 'openEditorAfterClip', 'preferMp4', 'addAttribution'];
+  var FIELDS = ['clipLengthSec', 'bufferSec', 'defaultFormat', 'defaultLayout', 'captionStyle', 'quality', 'filenameTemplate', 'hashtags'];
+  var CHECKS = ['bufferEnabled', 'openEditorAfterClip', 'preferMp4', 'addAttribution', 'showSafeZones'];
   var NUMBERS = { clipLengthSec: 1, bufferSec: 1 };
 
   if (new URLSearchParams(location.search).get('welcome') === '1') $('welcome').hidden = false;
+  try {
+    var mf = chrome.runtime && chrome.runtime.getManifest && chrome.runtime.getManifest();
+    if (mf && mf.version && $('verBadge')) $('verBadge').textContent = 'v' + mf.version;
+  } catch (e) { /* noop */ }
 
   function fill(s) {
     FIELDS.forEach(function (f) { if ($(f)) $(f).value = s[f]; });
@@ -17,7 +21,6 @@
     var out = {};
     FIELDS.forEach(function (f) { out[f] = NUMBERS[f] ? Number($(f).value) : $(f).value; });
     CHECKS.forEach(function (f) { out[f] = $(f).checked; });
-    // Keep the buffer comfortably longer than a clip.
     if (out.bufferSec < out.clipLengthSec + 10) out.bufferSec = out.clipLengthSec + 15;
     return out;
   }
@@ -26,8 +29,14 @@
     Promise.all([DB.listClips(500), DB.storageEstimate()]).then(function (r) {
       $('libInfo').textContent = r[0].length + ' clip(s) stored locally' +
         (r[1].usage ? ' · ' + U.formatBytes(r[1].usage) + ' used on this device' : '') +
-        '. Clips never leave this device unless you download/share them.';
+        '. Clips never leave this device unless you download or share them.';
     });
+  }
+
+  function flashSaved(msg) {
+    $('savedNote').textContent = msg || 'Saved ✓';
+    $('savedNote').hidden = false;
+    setTimeout(function () { $('savedNote').hidden = true; }, 2200);
   }
 
   SET.load().then(fill);
@@ -36,9 +45,14 @@
   $('form').addEventListener('submit', function (e) {
     e.preventDefault();
     SET.save(read()).then(function () {
-      $('savedNote').hidden = false;
-      setTimeout(function () { $('savedNote').hidden = true; }, 2000);
+      flashSaved('Saved ✓');
       SET.load().then(fill);
+    });
+  });
+  $('resetDefaults').addEventListener('click', function () {
+    SET.save(Object.assign({}, SET.DEFAULTS)).then(function () {
+      fill(SET.DEFAULTS);
+      flashSaved('Reset to defaults ✓');
     });
   });
   $('openEditor').addEventListener('click', function () {

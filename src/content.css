@@ -1,54 +1,174 @@
-/* Clipper for Rumble — in-page UI (namespaced rc-*, shadow-safe plain CSS) */
-#rc-clipper-root, #rc-clipper-root * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+/* Clipper for Rumble — in-page studio bar (namespaced rc-*, plain CSS) */
+#rc-clipper-root, #rc-clipper-root * {
+  box-sizing: border-box;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
 #rc-clipper-root { position: static; }
 
 #rc-clipper-root .rc-panel {
-  z-index: 2147483000; display: inline-flex; align-items: center; gap: 8px;
-  background: rgba(13, 17, 13, 0.92); border: 1px solid rgba(141, 198, 63, 0.45);
-  border-radius: 12px; padding: 6px 8px; box-shadow: 0 6px 24px rgba(0,0,0,.45);
-  backdrop-filter: blur(6px);
+  z-index: 2147483000;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: linear-gradient(180deg, rgba(19, 26, 20, 0.94), rgba(11, 15, 11, 0.96));
+  border: 1px solid rgba(141, 198, 63, 0.36);
+  border-radius: 999px;
+  padding: 5px 7px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
+#rc-clipper-root .rc-panel[hidden] { display: none !important; }
+#rc-clipper-root .rc-panel:hover {
+  border-color: rgba(141, 198, 63, 0.6);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.6), 0 0 18px rgba(141, 198, 63, 0.14);
+}
+#rc-clipper-root .rc-panel.rc-collapsed .rc-hide-collapsed { display: none; }
 
 #rc-clipper-root .rc-btn {
-  display: inline-flex; align-items: center; gap: 7px; cursor: pointer;
-  border: 1px solid rgba(255,255,255,.18); background: #1c241a; color: #eef5e9;
-  font-size: 13px; font-weight: 600; line-height: 1; padding: 8px 12px; border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: #edf5e8;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 8px 12px;
+  border-radius: 999px;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
 }
-#rc-clipper-root .rc-btn:hover { background: #26331f; border-color: rgba(141,198,63,.7); }
+#rc-clipper-root .rc-btn:hover {
+  background: rgba(141, 198, 63, 0.14);
+  border-color: rgba(141, 198, 63, 0.55);
+}
+#rc-clipper-root .rc-btn:active { transform: translateY(1px); }
 #rc-clipper-root .rc-btn:focus-visible { outline: 2px solid #8dc63f; outline-offset: 2px; }
-#rc-clipper-root .rc-btn-main { background: #8dc63f; border-color: #8dc63f; color: #0d1507; }
-#rc-clipper-root .rc-btn-main:hover { background: #a3d65c; }
-#rc-clipper-root .rc-btn-small { padding: 6px 9px; font-size: 12px; }
-#rc-clipper-root .rc-btn-ghost { background: transparent; }
-#rc-clipper-root .rc-dot { width: 9px; height: 9px; border-radius: 50%; background: #ff4d4d; display: inline-block; }
 
-#rc-clipper-root .rc-buffer {
-  width: 64px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.14);
-  overflow: hidden; display: inline-block; vertical-align: middle;
+#rc-clipper-root .rc-btn-main {
+  background: linear-gradient(180deg, #9ad34b, #7eb82e);
+  border-color: #9ad34b;
+  color: #0b1406;
+  font-weight: 700;
+  box-shadow: 0 2px 10px rgba(141, 198, 63, 0.28);
 }
-#rc-clipper-root .rc-buffer-fill { display: block; height: 100%; width: 0%; background: #8dc63f; transition: width .6s ease; }
+#rc-clipper-root .rc-btn-main:hover {
+  background: linear-gradient(180deg, #aee063, #8dc63f);
+  border-color: #aee063;
+}
+#rc-clipper-root .rc-btn-icon {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  font-size: 14px;
+  color: #b7c8ae;
+}
+#rc-clipper-root .rc-btn-collapse {
+  width: 26px;
+  height: 26px;
+  background: transparent;
+  border-color: transparent;
+  font-size: 15px;
+  font-weight: 700;
+}
+#rc-clipper-root .rc-btn-collapse:hover { background: rgba(255, 255, 255, 0.08); border-color: transparent; }
+#rc-clipper-root .rc-btn-small { padding: 6px 11px; font-size: 12px; }
+#rc-clipper-root .rc-btn-ghost { background: transparent; border-color: rgba(255, 255, 255, 0.16); }
+
+#rc-clipper-root .rc-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff4f58;
+  box-shadow: 0 0 8px rgba(255, 79, 88, 0.6);
+  display: inline-block;
+}
+
+#rc-clipper-root .rc-buffer-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px 0 4px;
+}
+#rc-clipper-root .rc-buffer {
+  width: 52px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  display: inline-block;
+}
+#rc-clipper-root .rc-buffer-fill {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #74b027, #a8e05a);
+  transition: width 0.5s ease;
+}
+#rc-clipper-root .rc-buffer-sec {
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #9cb292;
+  min-width: 24px;
+}
+#rc-clipper-root .rc-buffer-ready .rc-buffer-sec { color: #a8e05a; }
 
 #rc-clipper-root .rc-toast {
-  position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 16px);
-  z-index: 2147483001; max-width: min(92vw, 560px);
-  background: rgba(13,17,13,.95); color: #eef5e9; border: 1px solid rgba(141,198,63,.5);
-  border-radius: 10px; padding: 12px 16px; font-size: 14px; font-weight: 500;
-  opacity: 0; pointer-events: none; transition: opacity .25s ease, transform .25s ease;
-  box-shadow: 0 10px 32px rgba(0,0,0,.5); text-align: center;
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translate(-50%, 14px);
+  z-index: 2147483001;
+  max-width: min(92vw, 540px);
+  background: rgba(12, 17, 13, 0.96);
+  color: #eef5e9;
+  border: 1px solid rgba(141, 198, 63, 0.55);
+  border-radius: 12px;
+  padding: 11px 16px;
+  font-size: 13.5px;
+  font-weight: 500;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(8px);
+  text-align: center;
 }
 #rc-clipper-root .rc-toast-show { opacity: 1; transform: translate(-50%, 0); }
-#rc-clipper-root .rc-toast-error { border-color: rgba(255,92,92,.75); }
+#rc-clipper-root .rc-toast-error { border-color: rgba(255, 92, 92, 0.78); }
 
 #rc-clipper-root .rc-countdown {
-  position: fixed; top: 18px; left: 50%; transform: translateX(-50%);
-  z-index: 2147483001; display: flex; align-items: center; gap: 10px;
-  background: rgba(13,17,13,.95); color: #fff; border: 1px solid rgba(255,77,77,.65);
-  border-radius: 12px; padding: 10px 14px; font-size: 14px; font-weight: 600;
-  box-shadow: 0 10px 32px rgba(0,0,0,.5);
+  position: fixed;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2147483001;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(13, 17, 13, 0.96);
+  color: #fff;
+  border: 1px solid rgba(255, 79, 88, 0.65);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 13.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(8px);
 }
 #rc-clipper-root .rc-countdown[hidden] { display: none; }
 #rc-clipper-root .rc-rec-dot {
-  width: 11px; height: 11px; border-radius: 50%; background: #ff4d4d;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ff4f58;
+  box-shadow: 0 0 10px rgba(255, 79, 88, 0.8);
   animation: rc-pulse 1s ease-in-out infinite;
 }
-@keyframes rc-pulse { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
+@keyframes rc-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.28; } }

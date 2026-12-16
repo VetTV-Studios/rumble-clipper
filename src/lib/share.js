@@ -30,14 +30,17 @@
     { id: 'instagram', name: 'Instagram Reels', url: 'https://www.instagram.com/', hint: 'Instagram web upload: use the + Create button, then pick your clip.' },
     { id: 'facebook', name: 'Facebook Reels', url: 'https://www.facebook.com/reels/create', hint: 'Reels composer — add your downloaded clip.' },
     { id: 'x', name: 'X (Twitter)', url: 'https://x.com/compose/post', hint: 'Composer — attach the clip with the media button, paste the caption.' },
+    { id: 'threads', name: 'Threads', url: 'https://www.threads.net/', hint: 'Threads composer — attach your clip and paste the caption.' },
+    { id: 'bluesky', name: 'Bluesky', url: 'https://bsky.app/', hint: 'Bluesky composer — attach your clip (MP4) and paste the caption.' },
     { id: 'rumble', name: 'Rumble', url: 'https://rumble.com/upload.php', hint: 'Upload the clip back to your own Rumble channel.' }
   ];
 
   function linkShareUrls(pageUrl, text) {
     var u = encodeURIComponent(pageUrl || ''), t = encodeURIComponent(text || '');
     return [
-      { id: 'x', name: 'X', url: 'https://twitter.com/intent/tweet?url=' + u + '&text=' + t },
+      { id: 'x', name: 'X', url: 'https://x.com/intent/post?url=' + u + '&text=' + t },
       { id: 'facebook', name: 'Facebook', url: 'https://www.facebook.com/sharer/sharer.php?u=' + u },
+      { id: 'bluesky', name: 'Bluesky', url: 'https://bsky.app/intent/compose?text=' + encodeURIComponent((text ? text + ' ' : '') + (pageUrl || '')) },
       { id: 'telegram', name: 'Telegram', url: 'https://t.me/share/url?url=' + u + '&text=' + t },
       { id: 'whatsapp', name: 'WhatsApp', url: 'https://wa.me/?text=' + t + '%20' + u },
       { id: 'reddit', name: 'Reddit', url: 'https://www.reddit.com/submit?url=' + u + '&title=' + t },

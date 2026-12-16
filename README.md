@@ -1,153 +1,116 @@
-# Clipper for Rumble — 30s Clips for Shorts & Reels
+<p align="center">
+  <img src="docs/assets/og-card-1200x630.png" alt="Clipper for Rumble — 30s Clips for Shorts & Reels" width="760">
+</p>
 
-A Google Chrome extension (Manifest V3, ready for the Chrome Web Store)
-that lets viewers make **30-second clips** from any Rumble video or live
-stream, export them in **vertical 9:16** or **horizontal 16:9** (plus 1:1
-and 4:5) **with audio**, **download** them, and post them to TikTok,
-YouTube Shorts, Instagram/Facebook Reels, X, and more.
+<h1 align="center">Clipper for Rumble — 30s Clips for Shorts &amp; Reels</h1>
 
-Everything happens **locally in the browser** — no accounts, no servers,
-no uploads, no tracking. See [PRIVACY.md](PRIVACY.md).
+<p align="center">
+  <strong>Instant-replay 30-second vertical &amp; horizontal clips with audio from any Rumble video or live stream — 100% local in Chrome.</strong>
+</p>
 
-> Unofficial tool. Not affiliated with Rumble Inc. Please respect
-> creators' rights and Rumble's Terms of Service when clipping.
+<p align="center">
+  <a href="https://chromewebstore.google.com/detail/clipper-for-rumble-%E2%80%94-30s/djjlglionakjglaomeghnnkohdblnaee"><img src="https://img.shields.io/badge/Chrome_Web_Store-Install_Extension-8dc63f?style=for-the-badge&logo=googlechrome&logoColor=091205" alt="Install from Chrome Web Store"></a>
+  <a href="https://vettv-studios.github.io/rumble-clipper/"><img src="https://img.shields.io/badge/Website-Live_Demo-162117?style=for-the-badge&labelColor=0e1510" alt="Live Website"></a>
+  <a href="https://github.com/VetTV-Studios/rumble-clipper/releases/latest"><img src="https://img.shields.io/badge/Release-v1.1.0-162117?style=for-the-badge&labelColor=0e1510" alt="Release v1.1.0"></a>
+  <a href="PRIVACY.md"><img src="https://img.shields.io/badge/Privacy-Zero_Tracking-162117?style=for-the-badge&labelColor=0e1510" alt="Zero Tracking"></a>
+</p>
+
+> **Unofficial tool by [VetTV Studios](https://www.vettvstudios.com/).** Not affiliated with or endorsed by Rumble Inc. Please respect creators' rights and Rumble's Terms of Service when clipping and sharing content.
+
+---
+
+## Install
+
+- **Chrome Web Store (recommended):** [Install Clipper for Rumble](https://chromewebstore.google.com/detail/clipper-for-rumble-%E2%80%94-30s/djjlglionakjglaomeghnnkohdblnaee)
+- **Product website & interactive preview:** [vettv-studios.github.io/rumble-clipper](https://vettv-studios.github.io/rumble-clipper/)
+- **Unpacked / developer install:** Clone this repo → open `chrome://extensions` → enable **Developer mode** → click **Load unpacked** → select the `rumble-clipper` folder. No build step required.
+
+---
 
 ## Features
 
-- **Clip last 30s** — an in-memory instant-replay buffer means the
-  moment already happened? No problem. Works on VOD and live streams.
-- **Record next 30s** — forward recording with on-page countdown.
-- **Replay capture fallback** — on VOD, seeks back 30s, records, and
-  restores your position automatically.
-- **Tab-capture fallback** — if a player ever blocks direct capture,
-  record the tab instead; the editor crops to the player.
-- **Editor** — trim (15s / 30s / 60s / full presets + fine sliders),
-  live framing preview, layouts (fill/crop, blurred-background fit,
-  bars), crop focus + zoom, burned-in caption text and source credit.
-- **Formats** — 9:16 vertical (1080×1920), 16:9 horizontal
-  (1920×1080), 1:1, 4:5 — never upscaled beyond the source, audio always
-  included, MP4 where Chrome supports it (WebM otherwise).
-- **Share** — download, OS share sheet (where supported), one-click
-  "Post to TikTok / Shorts / Reels / X / Rumble" buttons that open the
-  platform's upload page with your caption pre-copied, plus link-share
-  intents for the source video.
-- **Library** — clips and exports stored locally (IndexedDB), with
-  thumbnails and re-download anytime.
-- **Shortcuts** — `Alt+C` clip last 30s · `Alt+Shift+R` record next 30s.
+| Feature | What it does |
+| --- | --- |
+| **Instant-Replay Buffer** | Rolling in-memory ring buffer captures the last 30s on VODs and live streams — pauses automatically when you pause the video so frozen frames never overwrite your clip. |
+| **Record Next 30s** | Forward recording with a live on-page countdown pill and instant Stop & Save / Cancel controls. |
+| **Clip Studio Editor** | Visual trim range bar, `I`/`O` in/out keys, `←`/`→` frame/second nudging, 15s / 30s / 60s / Full presets, inline clip renaming, and searchable local clip library. |
+| **4 Social Aspect Ratios** | Export **9:16** (1080×1920), **16:9** (1920×1080), **1:1** (1080×1080), or **4:5** (1080×1350) with Fit Blur, Fill Crop + Focus/Zoom, or Solid Bars — never upscaled or aspect-distorted. |
+| **Safe-Zone Guides & Captions** | Preview-only TikTok / Shorts / Reels UI safe-zone overlay (never exported) + 3 burned-in caption styles (**Dark Pill**, **Bold Outline**, **Studio Bar**) and automatic creator credit. |
+| **Local MP4 / WebM + Audio** | Renders entirely on your device with audio always included (MP4 where Chrome supports it, WebM otherwise). |
+| **One-Click Social Handoff** | Download and jump to **TikTok, YouTube Shorts** (auto `#Shorts`), **Instagram Reels, Facebook Reels, X, Threads, Bluesky, or Rumble** with your caption auto-copied. |
+| **Tab-Capture Fallback** | Optional `tabCapture` recorder (requested only on demand) keeps tab audio audible while recording and crops automatically to the player. |
+| **Zero Tracking** | No accounts, no servers, no uploads, no analytics, zero network requests. See [PRIVACY.md](PRIVACY.md). |
 
-### About "posting to socials"
+---
 
-TikTok, Instagram, and YouTube do not allow browser extensions to
-upload on a user's behalf without each platform's approved API app and
-OAuth review. So the fastest honest flow is built in: **Download →
-click "Post to …" → attach the file → paste the auto-copied caption →
-post.** If you later get approved API access, direct posting can be
-added behind those same buttons.
+## Keyboard Shortcuts
 
-## Install for testing (unpacked)
+| Shortcut | Where | Action |
+| --- | --- | --- |
+| `Alt+C` | Rumble video tab | Clip the last 30 seconds |
+| `Alt+Shift+R` | Rumble video tab | Record the next 30 seconds |
+| `Space` | Clip Studio | Play / pause preview |
+| `I` / `O` | Clip Studio | Set trim start / end at playhead |
+| `←` / `→` | Clip Studio | Seek ±1s (hold `Shift` for ±0.1s) |
+| `S` | Clip Studio | Toggle Shorts / Reels / TikTok safe-zone guides |
 
-1. Open `chrome://extensions` and enable **Developer mode**.
-2. Click **Load unpacked** and select this folder (`rumble-clipper`).
-3. Open any video on <https://rumble.com> and press play — the
-   **Clip last 30s / Record 30s** bar appears under the player.
+---
 
-No build step is needed; the folder *is* the extension.
+## What's New in v1.1.0
 
-## How to use
+- **Fixed paused-video replay buffer overwrite:** Buffer now pauses cleanly when playback pauses and tracks actual segment durations, preserving your moment even if you pause before clipping.
+- **Modernized Studio UI across all surfaces:** Redesigned Clip Studio, toolbar popup, settings dashboard, and collapsible glassmorphic in-page Rumble bar (auto-hides on homepage & fullscreen).
+- **Pro editor controls:** Visual trim range highlight bar, `I`/`O` and arrow-key trimming, preview-only safe-zone guides, 3 caption styles (Dark Pill / Bold Outline / Studio Bar), preview mute toggle, inline clip rename, Reset Framing, and library search.
+- **Aspect-ratio, audio & memory fixes:** Fixed aspect-ratio distortion when zooming in `fit-blur`/`fit-bars`, fixed tab-capture aspect crop math, routed tab-capture audio to speakers so tabs don't go silent while recording, fixed `contextMenus` duplicate ID warnings on update, fixed stale offscreen document caching, and revoked leaked thumbnail/probe blob URLs.
+- **Expanded sharing:** Updated X share intent (`x.com/intent/post`), added Threads & Bluesky upload shortcuts, and auto-included `#Shorts` for 9:16 exports.
 
-1. Watch something on Rumble. When a moment lands, click **Clip last
-   30s** (or `Alt+C`). For upcoming moments, **Record 30s** instead.
-2. The editor opens. Trim with the sliders, pick **9:16** or **16:9**,
-   choose framing, add a caption if you like.
-3. **Export clip** (renders in real time with audio — keep the tab
-   visible), then **Download**.
-4. Click **Post to TikTok / YouTube Shorts / …** — the caption is
-   copied for you; attach the downloaded file and post.
+---
 
-## How it works
+## Architecture
 
-- `src/content.js` runs on rumble.com, finds the player, and captures
-  the element's media stream (`captureStream` + `MediaRecorder`) in 5s
-  ring-buffer segments. Nothing touches the network.
-- Segments move to extension storage through a hidden extension-origin
-  bridge iframe (`src/bridge/`) because content scripts can't access
-  extension IndexedDB directly.
-- The editor (`src/editor/`) plays segments back through a formatting
-  canvas (`src/lib/exporter.js`) — the same drawing code powers the
-  live preview and the final export, so what you see is what uploads.
-- `src/background.js` handles shortcuts, menus, downloads, and the
-  optional tabCapture fallback via `src/offscreen.js`.
-
-## Project layout
-
-```
-manifest.json            MV3 manifest (store metadata lives here + STORE.md)
-icons/                   16/32/48/128 PNGs (scripts/make_icons.py)
+```text
+manifest.json            MV3 manifest (zero remote code, rumble.com host scope only)
+_locales/en/             Extension title & store summary strings
+icons/                   16 / 32 / 48 / 128 PNG icons (scripts/make_icons.py)
 src/
-  content.js/.css        Rumble page UI, replay buffer, recording
-  background.js          Service worker (commands, menus, downloads)
-  bridge/                Page → extension IndexedDB blob bridge
-  editor/                Clip editor + library (trim/format/export/share)
-  popup/                 Toolbar popup
-  options/               Settings page
-  offscreen.*            Tab-capture fallback recorder
-  lib/                   util, clipdb (IndexedDB), exporter, share, settings
-scripts/                 validate.js · package.ps1 · make_icons.py
-test/                    logic.test.js (node) · harness.html (browser E2E)
+  content.js / .css      Rumble page studio bar, instant-replay ring buffer, forward recording
+  background.js          Service worker (commands, context menus, downloads, offscreen bridge)
+  bridge/                Hidden extension-origin iframe for Blob -> IndexedDB transfer
+  editor/                Clip Studio (trim, reframe, safe zones, captions, export, library)
+  popup/                 Toolbar popup (live status, buffer meter, quick format, recent clips)
+  options/               Settings dashboard (chrome.storage.sync + local storage management)
+  offscreen.*            On-demand tabCapture fallback recorder with audio passthrough
+  lib/                   util, clipdb (IndexedDB), exporter (canvas + MediaRecorder), share, settings
+docs/                    GitHub Pages landing site, privacy policy, and store/OG promo assets
+scripts/                 validate.js (80+ Web Store checks) · package.ps1 · make_icons.py
+test/                    logic.test.js (unit tests) · harness.html (browser E2E audio+video probe)
 ```
 
-## Development
+---
+
+## Development & Packaging
 
 ```powershell
-npm test          # 44 unit assertions over crop/format/trim/share logic
-npm run validate  # 79 Chrome Web Store pre-flight checks
-npm run package   # builds dist/rumble-clipper-v1.0.1.zip for upload
+npm test          # Unit assertions over crop, zoom, format, trim, and share helpers
+npm run validate  # Chrome Web Store policy & manifest/asset pre-flight checks
+npm run package   # Builds dist/rumble-clipper-v1.1.0.zip ready for Web Store upload
 ```
 
-Browser end-to-end probe: load `test/harness.html` in Chrome (with the
-folder served or via file://) — it records a synthetic video+audio
-stream, probes it, exports 9:16 and 16:9, and verifies dimensions and
-that exported audio actually decodes with signal.
+Browser E2E probe: open `test/harness.html` in Chrome to record a synthetic video+audio stream, probe it, export 9:16 and 16:9, and verify dimensions + decoded audio energy.
 
-## Manual QA checklist
-
-- [ ] Load unpacked; options page opens once on install.
-- [ ] On a Rumble VOD: play 40s+, click **Clip last 30s** → editor
-      opens, preview plays with sound, 9:16 fit-blur looks right.
-- [ ] Change format to 16:9 / 1:1 / 4:5; try Fill + focus + zoom.
-- [ ] Trim to ~10s, export → progress completes → Download → file
-      plays in VLC/Chrome with audio, correct orientation.
-- [ ] Export 30s vertical → upload test file to TikTok/Shorts/Reels
-      drafts; confirm accepted as vertical video.
-- [ ] On a live stream: Clip last 30s and Record next 30s both work.
-- [ ] `Alt+C` / `Alt+Shift+R` and right-click menu items work.
-- [ ] Popup shows buffer status + recent clips; Settings persist.
-- [ ] Delete a clip from the library; storage figure updates.
+---
 
 ## Publishing to the Chrome Web Store
 
-1. `npm run package` → `dist/rumble-clipper-v1.0.1.zip`.
-2. Privacy policy (already hosted):
-   https://www.vettvstudios.com/rumble-clipper/privacy
-   (mirror: https://vettv-studios.github.io/rumble-clipper/privacy ).
-3. Follow [STORE.md](STORE.md) — it has copy-paste listing text,
-   permission justifications, the data-use questionnaire answers, and
-   reviewer test instructions.
+1. Run `npm test`, `npm run validate`, and `npm run package` → produces `dist/rumble-clipper-v1.1.0.zip`.
+2. Upload the zip on the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole).
+3. Copy updated listing copy, v1.1.0 release notes, permission justifications, and reviewer instructions from [STORE.md](STORE.md).
+4. Hosted privacy policy: `https://www.vettvstudios.com/rumble-clipper/privacy` (mirror: `https://vettv-studios.github.io/rumble-clipper/privacy/`).
 
-## Known limitations
+---
 
-- Export renders in **real time** (a 30s clip takes ~30s) — this is a
-  browser `MediaRecorder` constraint; there's no silent ffmpeg in MV3.
-- Very old Chrome (<126) exports **WebM** only; TikTok/YouTube accept
-  it, Instagram may want MP4 (convert, or use current Chrome).
-- If Rumble changes its player so media is no longer origin-clean,
-  direct capture may fail on some videos — use the popup's
-  **Record tab** fallback.
-- Buffer segments join with tiny (<0.2s) seams in rare cases; trimming
-  a hair inside a seam avoids any audible tick.
+## Known Limitations
 
-## Licence / credits
-
-Your project — add a licence of your choice before publishing.
-Name and branding must stay clearly unofficial (no "Rumble" logos) to
-pass Web Store review; the current name/copy already follow that rule.
+- **Real-time rendering:** Export renders in real time (a 30s clip takes ~30s) because Chrome's `MediaRecorder` encodes at playback speed with no external server or ffmpeg binary.
+- **Browser MP4 support:** Current Chrome exports MP4 natively; very old Chrome (<126) falls back to WebM.
+- **Restricted players:** If Rumble ever serves a cross-origin/tainted video stream, use the popup's **Record tab** fallback.

@@ -1,6 +1,6 @@
 # Privacy Policy — Clipper for Rumble
 
-_Last updated: 2026-11-20_
+_Last updated: 2026-12-16_
 
 **The short version: this extension collects nothing.** There are no
 accounts, no analytics, no tracking, no advertising, and no servers.
@@ -14,9 +14,9 @@ device, in your browser.
   your browser's built-in media APIs, on your device.
 - **An optional replay buffer.** If "Instant-replay buffer" is enabled
   in settings, a rolling buffer of recent playback is kept **in memory
-  only** while a Rumble tab plays, so "Clip last 30s" works instantly.
-  Buffered media is discarded continuously and is only saved if you
-  explicitly clip it. You can turn the buffer off at any time.
+  only** while a Rumble video plays, so "Clip last 30s" works instantly.
+  Buffered media pauses when you pause the video, is discarded continuously,
+  and is only saved if you explicitly clip it. You can turn the buffer off at any time.
 - **Local storage.** Clips you save, exports you render, and your
   settings are stored in your browser's local extension storage
   (IndexedDB / `chrome.storage`) on your device. Settings may sync

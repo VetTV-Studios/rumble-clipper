@@ -35,17 +35,20 @@ function setBadge(text, color) {
 
 /* ---------------- install / menus / commands ---------------- */
 chrome.runtime.onInstalled.addListener(function (details) {
-  chrome.contextMenus.create({
-    id: 'rc-clip-last', title: 'Clip last 30 seconds',
-    contexts: ['page', 'video'], documentUrlPatterns: ['*://rumble.com/*', '*://*.rumble.com/*']
-  });
-  chrome.contextMenus.create({
-    id: 'rc-record-next', title: 'Record next 30 seconds',
-    contexts: ['page', 'video'], documentUrlPatterns: ['*://rumble.com/*', '*://*.rumble.com/*']
-  });
-  chrome.contextMenus.create({
-    id: 'rc-open-library', title: 'Open my clips',
-    contexts: ['action']
+  chrome.contextMenus.removeAll(function () {
+    void chrome.runtime.lastError;
+    chrome.contextMenus.create({
+      id: 'rc-clip-last', title: 'Clip last 30 seconds',
+      contexts: ['page', 'video'], documentUrlPatterns: ['*://rumble.com/*', '*://*.rumble.com/*']
+    });
+    chrome.contextMenus.create({
+      id: 'rc-record-next', title: 'Record next 30 seconds',
+      contexts: ['page', 'video'], documentUrlPatterns: ['*://rumble.com/*', '*://*.rumble.com/*']
+    });
+    chrome.contextMenus.create({
+      id: 'rc-open-library', title: 'Open my clips',
+      contexts: ['action']
+    });
   });
   if (details.reason === 'install') {
     chrome.tabs.create({ url: chrome.runtime.getURL('src/options/options.html') + '?welcome=1' });
@@ -127,7 +130,13 @@ function ensureOffscreen() {
       reasons: ['USER_MEDIA'],
       justification: 'Record the active Rumble tab (video + audio) when the player blocks direct media capture, so the user can save a 30-second clip locally.'
     }).then(function () { return true; });
-  }).catch(function (e) { offscreenCreating = null; throw e; });
+  }).then(function (ok) {
+    offscreenCreating = null;
+    return ok;
+  }, function (e) {
+    offscreenCreating = null;
+    throw e;
+  });
   return offscreenCreating;
 }
 

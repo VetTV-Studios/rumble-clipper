@@ -44,6 +44,10 @@ const resolvedName = resolveMsg(m.name), resolvedDesc = resolveMsg(m.description
 check(!!resolvedName && !/^__MSG_/.test(resolvedName) && resolvedName.length <= 75, 'name set (≤75 chars): ' + resolvedName);
 check(!!resolvedDesc && !/^__MSG_/.test(resolvedDesc) && resolvedDesc.length <= 132, 'description ≤132 chars (' + (resolvedDesc || '').length + ')');
 check(!!m.version, 'version: ' + m.version);
+try {
+  const pkg = JSON.parse(read('package.json'));
+  check(pkg.version === m.version, 'package.json version matches manifest.json (' + m.version + ')');
+} catch (e) { check(false, 'package.json version check (' + e.message + ')'); }
 
 // Every file referenced by the manifest must exist.
 const refs = new Set();

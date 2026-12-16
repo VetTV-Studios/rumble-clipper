@@ -1,4 +1,4 @@
-/* Clipper for Rumble — clip editor page.
+/* Clipper for Rumble — clip studio editor page.
  * Preview = captured segments played through a formatting canvas, so what
  * you see is exactly what exports. Export, download and share all happen
  * locally on this device. */
@@ -10,9 +10,10 @@
 
   var state = {
     settings: Object.assign({}, SET.DEFAULTS),
+    clipsCache: [], thumbUrls: [],
     clip: null, probed: [], durations: [], total: 0,
     trimStart: 0, trimEnd: 0,
-    segIndex: 0, segUrls: [], playing: false,
+    segIndex: 0, segUrls: [], playing: false, previewMuted: false,
     format: '9x16', sourceCrop: null,
     exportHandle: null, lastExport: null, raf: 0
   };
@@ -34,42 +35,63 @@
     return { buffer: 'Instant replay', replay: 'Replay capture', forward: 'Recorded', tab: 'Tab capture' }[m] || m || 'Clip';
   }
 
+  function clearThumbUrls() {
+    state.thumbUrls.forEach(function (u) { URL.revokeObjectURL(u); });
+    state.thumbUrls = [];
+  }
+
+  function renderLibrary(clips, activeId) {
+    clearThumbUrls();
+    var q = ($('clipSearch').value || '').trim().toLowerCase();
+    var filtered = q ? clips.filter(function (c) {
+      return ((c.title || '') + ' ' + (c.channel || '')).toLowerCase().indexOf(q) !== -1;
+    }) : clips;
+    $('clipCount').textContent = clips.length ? clips.length + ' saved' : '';
+    var list = $('clipList');
+    list.textContent = '';
+    if (!filtered.length) {
+      list.innerHTML = clips.length
+        ? '<p class="muted pad">No clips match “' + q.replace(/[<>&"]/g, '') + '”.</p>'
+        : '<p class="muted pad">No clips yet.<br>Open any Rumble video and click “Clip last 30s”.</p>';
+      return;
+    }
+    filtered.forEach(function (c) {
+      var item = document.createElement('div');
+      item.className = 'clip-item' + (c.id === activeId ? ' active' : '');
+      var img = document.createElement('img'); img.alt = '';
+      if (c.thumb) {
+        var u = URL.createObjectURL(c.thumb);
+        state.thumbUrls.push(u);
+        img.src = u;
+      }
+      var mid = document.createElement('span');
+      var when = new Date(c.createdAt);
+      mid.innerHTML = '<span class="t"></span><span class="m"></span>';
+      mid.querySelector('.t').textContent = c.title || 'Rumble clip';
+      mid.querySelector('.m').textContent = modeLabel(c.mode) + ' · ' +
+        when.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ' +
+        when.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+      var del = document.createElement('button');
+      del.className = 'del'; del.textContent = '🗑'; del.title = 'Delete clip and its exports';
+      del.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (!confirm('Delete this clip and its exports?')) return;
+        DB.deleteClip(c.id).then(function () {
+          if (state.clip && state.clip.id === c.id) closeEditor();
+          refreshLibrary(state.clip ? state.clip.id : null);
+          refreshStorage();
+        });
+      });
+      item.appendChild(img); item.appendChild(mid); item.appendChild(del);
+      item.addEventListener('click', function () { openClip(c.id); });
+      list.appendChild(item);
+    });
+  }
+
   function refreshLibrary(activeId) {
     return DB.listClips(100).then(function (clips) {
-      $('clipCount').textContent = clips.length ? clips.length + ' saved' : '';
-      var list = $('clipList');
-      list.textContent = '';
-      if (!clips.length) {
-        list.innerHTML = '<p class="muted pad">No clips yet.<br>Go to a Rumble video and hit “Clip last 30s”.</p>';
-        return clips;
-      }
-      clips.forEach(function (c) {
-        var item = document.createElement('div');
-        item.className = 'clip-item' + (c.id === activeId ? ' active' : '');
-        var img = document.createElement('img'); img.alt = '';
-        if (c.thumb) img.src = URL.createObjectURL(c.thumb);
-        var mid = document.createElement('span');
-        var when = new Date(c.createdAt);
-        mid.innerHTML = '<span class="t"></span><span class="m"></span>';
-        mid.querySelector('.t').textContent = c.title || 'Rumble clip';
-        mid.querySelector('.m').textContent = modeLabel(c.mode) + ' · ' +
-          when.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ' +
-          when.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-        var del = document.createElement('button');
-        del.className = 'del'; del.textContent = '🗑'; del.title = 'Delete clip and its exports';
-        del.addEventListener('click', function (e) {
-          e.stopPropagation();
-          if (!confirm('Delete this clip and its exports?')) return;
-          DB.deleteClip(c.id).then(function () {
-            if (state.clip && state.clip.id === c.id) closeEditor();
-            refreshLibrary(state.clip ? state.clip.id : null);
-            refreshStorage();
-          });
-        });
-        item.appendChild(img); item.appendChild(mid); item.appendChild(del);
-        item.addEventListener('click', function () { openClip(c.id); });
-        list.appendChild(item);
-      });
+      state.clipsCache = clips;
+      renderLibrary(clips, activeId);
       return clips;
     });
   }
@@ -93,7 +115,7 @@
       sx: Math.max(0, r.x * scaleX), sy: Math.max(0, r.y * scaleY),
       sw: Math.min(vw, r.width * scaleX), sh: Math.min(vh, r.height * scaleY)
     };
-    $('previewNote').textContent = 'Tab capture: exports are cropped to the player area.';
+    $('previewNote').textContent = 'Tab capture: cropped to player area';
   }
 
   function openClip(id) {
@@ -105,15 +127,16 @@
       $('editorCard').hidden = false;
       $('resultPanel').hidden = true;
       state.lastExport = null;
-      $('clipTitle').textContent = clip.title || 'Rumble clip';
+      $('clipTitleInput').value = clip.title || 'Rumble clip';
       $('clipMeta').textContent = [clip.channel ? 'by ' + clip.channel : '', modeLabel(clip.mode),
         new Date(clip.createdAt).toLocaleString()].filter(Boolean).join(' · ');
+      $('previewNote').textContent = 'WYSIWYG preview';
       var link = $('sourceLink');
       if (clip.pageUrl) { link.href = clip.pageUrl; link.hidden = false; } else link.hidden = true;
       $('attributionText').value = defaultAttribution(clip);
       $('attributionOn').checked = !!state.settings.addAttribution;
       history.replaceState(null, '', '?clip=' + encodeURIComponent(id));
-      refreshLibrary(id);
+      renderLibrary(state.clipsCache, id);
 
       return EX.probeSegments(clip.segments).then(function (probed) {
         state.probed = probed;
@@ -129,6 +152,7 @@
         updateFilename();
         return loadSegmentAt(0, state.trimStart).then(function () {
           drawPreviewFrame();
+          updateTransport();
           refreshExports();
           ensureThumbnail(clip, probed);
         });
@@ -158,6 +182,18 @@
     return 'Clipped from ' + who;
   }
 
+  function saveClipTitle() {
+    if (!state.clip) return;
+    var next = $('clipTitleInput').value.trim() || 'Rumble clip';
+    if (next === state.clip.title) return;
+    state.clip.title = next;
+    DB.putClip(state.clip).then(function () {
+      updateFilename();
+      refreshLibrary(state.clip.id);
+      toast('Clip renamed.');
+    });
+  }
+
   /* ---------------- segment-chained preview ---------------- */
   function globalTime() {
     var before = state.durations.slice(0, state.segIndex).reduce(function (a, b) { return a + b; }, 0);
@@ -183,8 +219,9 @@
 
   function seekGlobal(t) {
     var loc = EX.locateTime(state.durations, U.clamp(t, 0, state.total));
-    if (loc.index !== state.segIndex) return loadSegmentAt(loc.index, loc.offset).then(drawPreviewFrame);
+    if (loc.index !== state.segIndex) return loadSegmentAt(loc.index, loc.offset).then(function () { drawPreviewFrame(); updateTransport(); });
     try { video.currentTime = loc.offset; } catch (e) { /* noop */ }
+    updateTransport();
     drawPreviewFrameSoon();
     return Promise.resolve();
   }
@@ -193,6 +230,7 @@
     if (globalTime() >= state.trimEnd - 0.05 || globalTime() < state.trimStart) {
       seekGlobal(state.trimStart);
     }
+    video.muted = state.previewMuted;
     video.play().then(function () {
       state.playing = true; $('playBtn').textContent = '⏸';
       cancelAnimationFrame(state.raf); previewLoop();
@@ -235,7 +273,6 @@
       if ($('loopSel').checked) seekGlobal(state.trimStart);
       else pausePreview();
     }
-    // roll into the next segment a hair early to hide the join
     var segDur = state.durations[state.segIndex] || 0;
     if (state.playing && segDur && video.currentTime >= segDur - 0.04 && state.segIndex < state.clip.segments.length - 1) {
       loadSegmentAt(state.segIndex + 1, 0).then(function () { video.play().catch(function () {}); });
@@ -248,6 +285,16 @@
     $('timeLabel').textContent = U.formatTimeFine(g) + ' / ' + U.formatTimeFine(state.total);
     var bar = $('seekBar');
     if (document.activeElement !== bar) bar.value = state.total ? Math.round((g / state.total) * 1000) : 0;
+    var pct = state.total ? U.clamp((g / state.total) * 100, 0, 100) : 0;
+    $('rangePlayhead').style.left = pct + '%';
+  }
+
+  function updateRangeVisual() {
+    var startPct = state.total ? (state.trimStart / state.total) * 100 : 0;
+    var endPct = state.total ? (state.trimEnd / state.total) * 100 : 100;
+    var sel = $('rangeSelected');
+    sel.style.left = startPct + '%';
+    sel.style.width = Math.max(0.5, endPct - startPct) + '%';
   }
 
   /* ---------------- framing preview ---------------- */
@@ -260,6 +307,7 @@
       zoom: Number($('zoom').value) / 100,
       barColor: $('barColor').value,
       captionText: $('captionText').value.trim(),
+      captionStyle: $('captionStyle').value,
       captionPosition: $('captionPos').value,
       attribution: $('attributionOn').checked ? $('attributionText').value.trim() : '',
       sourceCrop: state.sourceCrop
@@ -268,7 +316,9 @@
 
   function previewSize() {
     var src = state.probed[0] || { width: 1280, height: 720 };
-    var full = EX.outputSize(src.width, src.height, state.format);
+    var effW = state.sourceCrop && state.sourceCrop.sw > 0 ? state.sourceCrop.sw : src.width;
+    var effH = state.sourceCrop && state.sourceCrop.sh > 0 ? state.sourceCrop.sh : src.height;
+    var full = EX.outputSize(effW, effH, state.format);
     var scale = Math.min(1, 540 / full.w, 720 / full.h);
     return { w: Math.max(2, Math.round(full.w * scale / 2) * 2), h: Math.max(2, Math.round(full.h * scale / 2) * 2), full: full };
   }
@@ -278,6 +328,9 @@
     var ps = previewSize();
     if (canvas.width !== ps.w || canvas.height !== ps.h) { canvas.width = ps.w; canvas.height = ps.h; }
     EX.drawFrame(ctx, video, currentOpts(), ps);
+    if ($('safeZoneToggle').checked && EX.drawSafeZones) {
+      EX.drawSafeZones(ctx, ps, state.format);
+    }
     $('outputSizeLabel').textContent = 'Exports at ' + ps.full.w + '×' + ps.full.h +
       ' (' + EX.FORMATS[state.format].label + ') with audio.';
   }
@@ -295,6 +348,7 @@
     $('trimStartNum').value = state.trimStart.toFixed(1);
     $('trimEndNum').value = state.trimEnd.toFixed(1);
     $('selDur').textContent = (state.trimEnd - state.trimStart).toFixed(1) + 's selected';
+    updateRangeVisual();
     updateFilename();
   }
 
@@ -372,10 +426,14 @@
     $('resultInfo').textContent = rec.filename + ' · ' + U.formatBytes(rec.blob.size) +
       ' · ' + rec.durationSec + 's · ' + (rec.blob.type.indexOf('mp4') !== -1 ? 'MP4' : 'WebM') + ' with audio';
     $('shareFileBtn').hidden = !SH.canShareFile(rec.blob, rec.filename);
+    var tags = hashtagsList();
+    if (rec.formatLabel === '9x16' && tags.every(function (t) { return t.toLowerCase() !== 'shorts'; })) {
+      tags.push('Shorts');
+    }
     $('postCaption').value = SH.buildCaption({
       title: $('captionText').value.trim() || state.clip.title,
       channel: state.clip.channel, pageUrl: state.clip.pageUrl,
-      hashtags: hashtagsList()
+      hashtags: tags
     });
     buildPostButtons();
     $('resultPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -411,7 +469,6 @@
 
   function downloadBlob(blob, filename) {
     var url = URL.createObjectURL(blob);
-    // Prefer chrome.downloads (nice filename + shelf UI); fall back to <a download>.
     if (chrome.downloads && chrome.downloads.download) {
       chrome.downloads.download({ url: url, filename: filename, saveAs: false }, function () {
         if (chrome.runtime.lastError) anchorDownload(url, filename);
@@ -438,11 +495,11 @@
         grow.querySelector('.muted').textContent =
           U.formatBytes(rec.blob.size) + ' · ' + rec.durationSec + 's · ' +
           new Date(rec.createdAt).toLocaleString();
-        var dl = document.createElement('button'); dl.className = 'btn'; dl.textContent = '⬇ Download';
+        var dl = document.createElement('button'); dl.className = 'btn btn-sm'; dl.textContent = '⬇ Download';
         dl.addEventListener('click', function () { downloadBlob(rec.blob, rec.filename); });
-        var view = document.createElement('button'); view.className = 'btn btn-ghost'; view.textContent = 'View / share';
+        var view = document.createElement('button'); view.className = 'btn btn-ghost btn-sm'; view.textContent = 'View / share';
         view.addEventListener('click', function () { state.lastExport = rec; showResult(rec); });
-        var del = document.createElement('button'); del.className = 'btn btn-ghost'; del.textContent = 'Delete';
+        var del = document.createElement('button'); del.className = 'btn btn-ghost btn-sm'; del.textContent = 'Delete';
         del.addEventListener('click', function () { DB.deleteExport(rec.id).then(refreshExports).then(refreshStorage); });
         row.appendChild(grow); row.appendChild(dl); row.appendChild(view); row.appendChild(del);
         wrap.appendChild(row);
@@ -454,6 +511,8 @@
   function applySettingsToControls() {
     setFormat(state.settings.defaultFormat || '9x16', false);
     $('layoutSel').value = state.settings.defaultLayout || 'fit-blur';
+    $('captionStyle').value = state.settings.captionStyle || 'pill';
+    $('safeZoneToggle').checked = !!state.settings.showSafeZones;
     $('fileType').value = state.settings.preferMp4 ? 'mp4' : 'webm';
     $('quality').value = state.settings.quality || 'high';
     onLayoutChange();
@@ -465,8 +524,6 @@
     document.querySelectorAll('#formatCards .fcard').forEach(function (c) {
       c.classList.toggle('active', c.getAttribute('data-format') === fmt);
     });
-    // Vertical portraits look best fit-blur from a 16:9 source and vice versa;
-    // only the canvas changes here — the layout stays the user's choice.
     updateFilename();
     if (redraw !== false) drawPreviewFrame();
   }
@@ -476,10 +533,32 @@
     drawPreviewFrame();
   }
 
+  function resetFraming() {
+    $('focusX').value = 50; $('focusXVal').textContent = 'Centre';
+    $('focusY').value = 50; $('focusYVal').textContent = 'Centre';
+    $('zoom').value = 100; $('zoomVal').textContent = '1.00×';
+    drawPreviewFrame();
+  }
+
   function focusLabel(v, lo, hi) { return v < 40 ? lo : (v > 60 ? hi : 'Centre'); }
 
   function wire() {
+    $('clipSearch').addEventListener('input', function () {
+      renderLibrary(state.clipsCache, state.clip ? state.clip.id : null);
+    });
+    $('clipTitleInput').addEventListener('blur', saveClipTitle);
+    $('clipTitleInput').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); this.blur(); }
+    });
     $('playBtn').addEventListener('click', function () { state.playing ? pausePreview() : playPreview(); });
+    $('setInBtn').addEventListener('click', function () { if (state.clip) setTrim(globalTime(), state.trimEnd, 'start'); });
+    $('setOutBtn').addEventListener('click', function () { if (state.clip) setTrim(state.trimStart, globalTime(), 'end'); });
+    $('safeZoneToggle').addEventListener('change', drawPreviewFrame);
+    $('mutePreviewBtn').addEventListener('click', function () {
+      state.previewMuted = !state.previewMuted;
+      video.muted = state.previewMuted;
+      this.textContent = state.previewMuted ? '🔇 Muted' : '🔊 Preview';
+    });
     $('seekBar').addEventListener('input', function () { seekGlobal(state.total * Number(this.value) / 1000); });
     $('trimStart').addEventListener('input', function () { setTrim(state.total * Number(this.value) / 1000, state.trimEnd, 'start'); seekGlobal(state.trimStart); });
     $('trimEnd').addEventListener('input', function () { setTrim(state.trimStart, state.total * Number(this.value) / 1000, 'end'); seekGlobal(Math.max(state.trimStart, state.trimEnd - 0.5)); });
@@ -500,7 +579,8 @@
     $('focusX').addEventListener('input', function () { $('focusXVal').textContent = focusLabel(Number(this.value), 'Left', 'Right'); drawPreviewFrame(); });
     $('focusY').addEventListener('input', function () { $('focusYVal').textContent = focusLabel(Number(this.value), 'Top', 'Bottom'); drawPreviewFrame(); });
     $('zoom').addEventListener('input', function () { $('zoomVal').textContent = (Number(this.value) / 100).toFixed(2) + '×'; drawPreviewFrame(); });
-    ['captionText', 'captionPos', 'attributionText'].forEach(function (id) {
+    $('resetFramingBtn').addEventListener('click', resetFraming);
+    ['captionText', 'captionStyle', 'captionPos', 'attributionText'].forEach(function (id) {
       $(id).addEventListener('input', drawPreviewFrame);
       $(id).addEventListener('change', drawPreviewFrame);
     });
@@ -520,12 +600,26 @@
       SH.copyText($('postCaption').value).then(function () { toast('Caption copied.'); });
     });
     $('openOptions').addEventListener('click', function () {
-      if (chrome.runtime.openOptionsPage) chrome.runtime.openOptionsPage();
+      if (chrome.runtime && chrome.runtime.openOptionsPage) chrome.runtime.openOptionsPage();
       else window.open('../options/options.html', '_blank');
     });
     document.addEventListener('keydown', function (e) {
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
-      if (e.code === 'Space' && state.clip) { e.preventDefault(); state.playing ? pausePreview() : playPreview(); }
+      if (!state.clip) return;
+      if (e.code === 'Space') { e.preventDefault(); state.playing ? pausePreview() : playPreview(); }
+      else if (e.key === 'i' || e.key === 'I') { e.preventDefault(); setTrim(globalTime(), state.trimEnd, 'start'); }
+      else if (e.key === 'o' || e.key === 'O') { e.preventDefault(); setTrim(state.trimStart, globalTime(), 'end'); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); seekGlobal(globalTime() - (e.shiftKey ? 0.1 : 1)); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); seekGlobal(globalTime() + (e.shiftKey ? 0.1 : 1)); }
+      else if (e.key === 's' || e.key === 'S') {
+        e.preventDefault();
+        $('safeZoneToggle').checked = !$('safeZoneToggle').checked;
+        drawPreviewFrame();
+      }
+    });
+    window.addEventListener('unload', function () {
+      clearThumbUrls();
+      stopPreview();
     });
   }
 

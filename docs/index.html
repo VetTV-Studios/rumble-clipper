@@ -3,31 +3,312 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Clipper for Rumble — VetTV Studios</title>
-  <meta name="description" content="Clipper for Rumble is a Chrome extension that makes 30-second vertical and horizontal clips with audio from Rumble videos. By VetTV Studios.">
-  <link rel="canonical" href="https://github.com/VetTV-Studios/rumble-clipper">
-  <style>
-    :root { color-scheme: light dark; }
-    body { margin: 0; font: 16px/1.6 system-ui, sans-serif; max-width: 42rem; padding: 2.5rem 1.25rem; }
-    h1 { line-height: 1.2; margin-bottom: .4em; }
-    p { color: CanvasText; }
-    .mute { opacity: .8; }
-    a { color: #0b57d0; }
-    ul { padding-left: 1.2rem; }
-    footer { margin-top: 3rem; font-size: .9rem; opacity: .75; }
-  </style>
+  <title>Clipper for Rumble — 30s Clips for Shorts &amp; Reels | VetTV Studios</title>
+  <meta name="description" content="Make 30-second vertical 9:16 and horizontal 16:9 clips with audio from any Rumble video or live stream. 100% local in Chrome — no accounts, no servers, no tracking.">
+  <link rel="canonical" href="https://vettv-studios.github.io/rumble-clipper/">
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/icon32.png">
+  <link rel="apple-touch-icon" href="./assets/icon128.png">
+  <meta name="theme-color" content="#070b08">
+
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Clipper for Rumble — 30s Clips for Shorts &amp; Reels">
+  <meta property="og:description" content="Instant-replay 30s clips with audio in 9:16, 16:9, 1:1 &amp; 4:5 from Rumble videos and live streams. 100% local Chrome extension by VetTV Studios.">
+  <meta property="og:url" content="https://vettv-studios.github.io/rumble-clipper/">
+  <meta property="og:image" content="https://vettv-studios.github.io/rumble-clipper/assets/og-card-1200x630.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Clipper for Rumble — 30s Clips for Shorts &amp; Reels">
+  <meta name="twitter:description" content="Instant 30-second vertical &amp; horizontal clips with audio from Rumble videos and live streams. 100% local in Chrome.">
+  <meta name="twitter:image" content="https://vettv-studios.github.io/rumble-clipper/assets/og-card-1200x630.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <p class="mute">VetTV Studios</p>
-  <h1>Clipper for Rumble</h1>
-  <p>A Chrome extension that makes 30-second vertical and horizontal clips with audio from Rumble videos. Everything happens locally in your browser — no accounts, no servers, no tracking.</p>
-  <ul>
-    <li><a href="https://github.com/VetTV-Studios/rumble-clipper">GitHub repository</a></li>
-    <li><a href="https://github.com/VetTV-Studios/rumble-clipper/releases/latest">Latest release</a></li>
-    <li><a href="./privacy/">Privacy policy</a></li>
-    <li>Chrome Web Store listing coming soon</li>
-  </ul>
-  <p class="mute">Unofficial tool. Not affiliated with Rumble Inc.</p>
-  <footer>© 2026 VetTV Studios</footer>
+
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="./">
+      <img src="./assets/icon32.png" alt="Clipper for Rumble icon" width="32" height="32">
+      <span>Clipper for Rumble<small>by VetTV Studios</small></span>
+    </a>
+    <nav class="nav" aria-label="Primary">
+      <a href="#features">Features</a>
+      <a href="#how-it-works">How it works</a>
+      <a href="#whats-new">v1.1.0</a>
+      <a href="./privacy/">Privacy</a>
+    </nav>
+    <div class="header-cta">
+      <a class="btn btn-sm" href="https://github.com/VetTV-Studios/rumble-clipper" target="_blank" rel="noopener">GitHub</a>
+      <a class="btn btn-primary btn-sm" href="https://chromewebstore.google.com/detail/clipper-for-rumble-%E2%80%94-30s/djjlglionakjglaomeghnnkohdblnaee" target="_blank" rel="noopener">Add to Chrome</a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <div class="eyebrow"><span class="eyebrow-dot"></span>v1.1.0 · Free Chrome Extension · Manifest V3</div>
+        <h1>Turn any Rumble moment into a <span class="accent">ready-to-post clip</span>.</h1>
+        <p class="hero-lead">
+          Capture the last 30 seconds on VODs or live streams with an in-memory instant-replay buffer, reframe for 9:16 Shorts &amp; Reels or 16:9 widescreen, and export MP4/WebM with audio — 100% locally in your browser.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="https://chromewebstore.google.com/detail/clipper-for-rumble-%E2%80%94-30s/djjlglionakjglaomeghnnkohdblnaee" target="_blank" rel="noopener">
+            Add to Chrome — Free ↗
+          </a>
+          <a class="btn" href="https://github.com/VetTV-Studios/rumble-clipper/releases/latest" target="_blank" rel="noopener">
+            Release v1.1.0
+          </a>
+          <a class="btn" href="https://github.com/VetTV-Studios/rumble-clipper" target="_blank" rel="noopener">
+            View Source
+          </a>
+        </div>
+        <div class="trust-strip">
+          <span>Zero accounts or servers</span>
+          <span>Zero tracking or analytics</span>
+          <span>Audio always included</span>
+          <span>Works on VOD &amp; Live</span>
+        </div>
+      </div>
+
+      <div class="demo-shell" aria-label="Interactive framing preview">
+        <div class="demo-top">
+          <div class="demo-dots"><i></i><i></i><i></i></div>
+          <span>Clip Studio · Live Framing Preview</span>
+          <span id="demoResLabel">1080×1920</span>
+        </div>
+
+        <div class="demo-stage">
+          <div class="demo-frame" id="demoFrame" data-fmt="9x16" data-layout="fit-blur" data-cap="pill" data-safe="0">
+            <div class="demo-backdrop"></div>
+            <div class="demo-video">
+              <div class="demo-play-mark">▶</div>
+              <div class="demo-wave" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+            </div>
+            <div class="demo-caption" id="demoCaption">NO WAY THAT JUST HAPPENED</div>
+            <div class="demo-credit">Clipped from VetTV on Rumble</div>
+            <div class="demo-safe"></div>
+          </div>
+        </div>
+
+        <div class="demo-controls">
+          <div class="demo-row">
+            <span class="demo-label">Aspect</span>
+            <div class="pill-group" id="fmtPills">
+              <button type="button" class="pill-btn active" data-fmt="9x16">9:16 Vertical</button>
+              <button type="button" class="pill-btn" data-fmt="16x9">16:9 Wide</button>
+              <button type="button" class="pill-btn" data-fmt="1x1">1:1</button>
+              <button type="button" class="pill-btn" data-fmt="4x5">4:5</button>
+            </div>
+          </div>
+          <div class="demo-row">
+            <span class="demo-label">Framing</span>
+            <div class="pill-group" id="layoutPills">
+              <button type="button" class="pill-btn active" data-layout="fit-blur">Fit Blur</button>
+              <button type="button" class="pill-btn" data-layout="fill">Fill Crop</button>
+              <button type="button" class="pill-btn" data-layout="fit-bars">Solid Bars</button>
+            </div>
+          </div>
+          <div class="demo-row">
+            <span class="demo-label">Overlay</span>
+            <div class="pill-group" id="capPills">
+              <button type="button" class="pill-btn active" data-cap="pill">Dark Pill</button>
+              <button type="button" class="pill-btn" data-cap="outline">Outline</button>
+              <button type="button" class="pill-btn" data-cap="bar">Studio Bar</button>
+              <button type="button" class="pill-btn" id="safeToggleBtn" data-safe-toggle="1">Safe Zones</button>
+            </div>
+          </div>
+          <div class="demo-meta">
+            <span>MP4 / WebM · Local render</span>
+            <strong>Try clicking the presets ↑</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="features">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="section-kicker">Built for Creators &amp; Clippers</span>
+        <h2>Everything you need from moment to upload</h2>
+        <p>No cloud queues, no watermarks, no subscriptions. Capture straight from the Rumble player and export social-ready clips in seconds.</p>
+      </div>
+      <div class="bento">
+        <article class="feature-card">
+          <div class="f-icon">⏪</div>
+          <h3>Instant-Replay Buffer</h3>
+          <p>The moment already happened? Hit <strong>Clip last 30s</strong> or <kbd>Alt+C</kbd>. A rolling in-memory buffer captures VODs and live streams — and pauses automatically whenever you pause the video.</p>
+        </article>
+        <article class="feature-card">
+          <div class="f-icon">📐</div>
+          <h3>9:16, 16:9, 1:1 &amp; 4:5 + Safe Zones</h3>
+          <p>Reframe with blurred backdrop, fill-crop + focus/zoom, or solid bars. Toggle preview-only TikTok, Shorts &amp; Reels safe-zone guides so captions never hide behind app icons.</p>
+        </article>
+        <article class="feature-card">
+          <div class="f-icon">✂️</div>
+          <h3>Clip Studio Editor</h3>
+          <p>Range-highlight timeline with <kbd>I</kbd>/<kbd>O</kbd> trim points, 15s / 30s / 60s presets, inline clip renaming, searchable clip library, and 3 burned-in caption styles + automatic creator credit.</p>
+        </article>
+        <article class="feature-card">
+          <div class="f-icon">🔊</div>
+          <h3>MP4 &amp; WebM — Always With Audio</h3>
+          <p>Exports locally as MP4 (where Chrome supports it) or WebM with full audio muxing, aspect-ratio-locked zoom, and zero upscaling blur.</p>
+        </article>
+        <article class="feature-card">
+          <div class="f-icon">🚀</div>
+          <h3>One-Click Social Handoff</h3>
+          <p>Download and jump straight into TikTok, YouTube Shorts (with auto <code>#Shorts</code>), Instagram Reels, Facebook Reels, X, Threads, Bluesky, or Rumble with your caption pre-copied.</p>
+        </article>
+        <article class="feature-card">
+          <div class="f-icon">🛡️</div>
+          <h3>Tab-Capture Fallback</h3>
+          <p>If a player ever restricts direct stream capture, switch to the optional Tab Capture recorder right in the popup — keeping tab audio audible while auto-cropping to the player.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="how-it-works">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="section-kicker">3-Step Workflow</span>
+        <h2>From live stream to Shorts in under a minute</h2>
+      </div>
+      <div class="steps-grid">
+        <div class="step-card">
+          <div class="step-num">1</div>
+          <h3>Clip the moment</h3>
+          <p>Watch any video or live stream on <strong>rumble.com</strong>. Click <strong>Clip last 30s</strong> in the studio bar (or press <kbd>Alt+C</kbd>), or hit <strong>Record 30s</strong> to capture ahead.</p>
+        </div>
+        <div class="step-card">
+          <div class="step-num">2</div>
+          <h3>Trim &amp; reframe</h3>
+          <p>Clip Studio opens immediately. Set trim points with sliders or <kbd>I</kbd>/<kbd>O</kbd>, pick <strong>9:16</strong> or <strong>16:9</strong>, tune focus/zoom, and add an optional styled caption.</p>
+        </div>
+        <div class="step-card">
+          <div class="step-num">3</div>
+          <h3>Export &amp; post</h3>
+          <p>Click <strong>Export clip with audio</strong>, download the local MP4/WebM file, and click any <strong>Post to…</strong> button to open the upload page with your caption copied.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="whats-new">
+    <div class="wrap split-2">
+      <div class="panel">
+        <span class="section-kicker">Release Highlights</span>
+        <h3>What’s new in v1.1.0</h3>
+        <ul class="changelog">
+          <li><strong>Paused-video buffer fix:</strong> Instant-replay buffer now pauses cleanly when you pause the video instead of overwriting your moment with frozen frames.</li>
+          <li><strong>Studio UI overhaul:</strong> Modernized Clip Studio, popup, settings, and collapsible in-page Rumble bar (auto-hides on homepage &amp; fullscreen).</li>
+          <li><strong>Pro editing tools:</strong> Visual trim range bar, <kbd>I</kbd>/<kbd>O</kbd> &amp; arrow-key nudging, preview-only Shorts/Reels safe-zone guides, 3 caption styles, inline clip rename, and library search.</li>
+          <li><strong>Aspect-ratio &amp; memory fixes:</strong> Fixed zoom distortion on fit layouts, tab-capture crop math, tab-capture audio passthrough, and blob URL leaks.</li>
+          <li><strong>Expanded sharing:</strong> Updated X intent URL plus Threads &amp; Bluesky quick-post buttons and auto <code>#Shorts</code> tagging for 9:16 clips.</li>
+        </ul>
+      </div>
+
+      <div class="panel">
+        <span class="section-kicker">Keyboard First</span>
+        <h3>Shortcuts at a glance</h3>
+        <div class="kv-list">
+          <div class="kv-row"><span>Clip last 30 seconds (on Rumble)</span><kbd>Alt+C</kbd></div>
+          <div class="kv-row"><span>Record next 30 seconds (on Rumble)</span><kbd>Alt+Shift+R</kbd></div>
+          <div class="kv-row"><span>Play / pause preview (Clip Studio)</span><kbd>Space</kbd></div>
+          <div class="kv-row"><span>Set trim start / end at playhead</span><span><kbd>I</kbd> / <kbd>O</kbd></span></div>
+          <div class="kv-row"><span>Seek ±1s (hold Shift for ±0.1s)</span><span><kbd>←</kbd> / <kbd>→</kbd></span></div>
+          <div class="kv-row"><span>Toggle Shorts / Reels safe-zone guides</span><kbd>S</kbd></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="privacy-banner">
+        <div>
+          <span class="section-kicker">Private by Architecture</span>
+          <h2>Your clips never leave your device.</h2>
+          <p>Clipper for Rumble makes zero network requests, loads zero remote scripts, and runs exclusively on <code>rumble.com</code>. Everything — buffering, editing, rendering, and storage — happens locally in Chrome.</p>
+          <div class="stat-pills">
+            <span class="stat-pill">0 Servers</span>
+            <span class="stat-pill">0 Analytics</span>
+            <span class="stat-pill">0 Accounts</span>
+            <span class="stat-pill">Open Source</span>
+          </div>
+        </div>
+        <div>
+          <a class="btn" href="./privacy/">Read Privacy Policy →</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-inner">
+      <div>
+        <strong>Clipper for Rumble</strong> · Built by <a href="https://www.vettvstudios.com/" target="_blank" rel="noopener">VetTV Studios</a>
+      </div>
+      <div class="footer-links">
+        <a href="https://chromewebstore.google.com/detail/clipper-for-rumble-%E2%80%94-30s/djjlglionakjglaomeghnnkohdblnaee" target="_blank" rel="noopener">Chrome Web Store</a>
+        <a href="https://github.com/VetTV-Studios/rumble-clipper" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/VetTV-Studios/rumble-clipper/releases/latest" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/VetTV-Studios/rumble-clipper/issues" target="_blank" rel="noopener">Report an Issue</a>
+        <a href="./privacy/">Privacy Policy</a>
+      </div>
+    </div>
+    <p class="disclaimer">
+      Unofficial tool. Not affiliated with or endorsed by Rumble Inc. Please respect creators’ rights and Rumble’s Terms of Service when clipping and sharing content. © 2026 VetTV Studios.
+    </p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var frame = document.getElementById('demoFrame');
+  var resLabel = document.getElementById('demoResLabel');
+  var RES = { '9x16': '1080×1920', '16x9': '1920×1080', '1x1': '1080×1080', '4x5': '1080×1350' };
+
+  function bindGroup(id, attr, onSelect) {
+    var group = document.getElementById(id);
+    if (!group) return;
+    group.addEventListener('click', function (e) {
+      var btn = e.target.closest('button[' + attr + ']');
+      if (!btn) return;
+      var val = btn.getAttribute(attr);
+      group.querySelectorAll('button[' + attr + ']').forEach(function (b) {
+        b.classList.toggle('active', b === btn);
+      });
+      onSelect(val);
+    });
+  }
+
+  bindGroup('fmtPills', 'data-fmt', function (v) {
+    frame.setAttribute('data-fmt', v);
+    resLabel.textContent = RES[v] || '1080×1920';
+  });
+  bindGroup('layoutPills', 'data-layout', function (v) {
+    frame.setAttribute('data-layout', v);
+  });
+  bindGroup('capPills', 'data-cap', function (v) {
+    frame.setAttribute('data-cap', v);
+  });
+
+  var safeBtn = document.getElementById('safeToggleBtn');
+  if (safeBtn) {
+    safeBtn.addEventListener('click', function () {
+      var on = frame.getAttribute('data-safe') !== '1';
+      frame.setAttribute('data-safe', on ? '1' : '0');
+      safeBtn.classList.toggle('active', on);
+    });
+  }
+})();
+</script>
 </body>
 </html>

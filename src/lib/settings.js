@@ -8,6 +8,8 @@
     bufferEnabled: true,        // "clip that!" instant-replay buffer
     defaultFormat: '9x16',      // vertical first — Shorts/Reels/TikTok
     defaultLayout: 'fit-blur',  // blurred backdrop looks best for 16:9 -> 9:16
+    captionStyle: 'pill',       // pill | outline | bar
+    showSafeZones: false,       // preview-only Shorts/TikTok/Reels safe guides
     preferMp4: true,            // MP4 where Chrome supports it, else WebM
     quality: 'high',            // low | medium | high
     addAttribution: true,       // burn "via <channel> on Rumble" into exports

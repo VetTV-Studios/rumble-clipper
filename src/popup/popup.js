@@ -1,9 +1,10 @@
 /* Clipper for Rumble — action popup. */
 (function () {
   'use strict';
-  var U = window.RCUtil, DB = window.RCDB, SET = window.RCSettings;
+  var DB = window.RCDB, SET = window.RCSettings;
   var $ = function (id) { return document.getElementById(id); };
   var tab = null, pageStatus = null, settings = Object.assign({}, SET.DEFAULTS);
+  var thumbUrls = [];
 
   var toastTimer = 0;
   function toast(msg, isError, ms) {
@@ -28,31 +29,53 @@
     return send('rc:status').then(function (st) {
       pageStatus = st;
       if (st && st.ok) {
-        $('statusLine').textContent = st.live ? 'Live stream detected' : 'Ready to clip';
+        $('modeBadge').hidden = !st.live;
+        $('statusLine').textContent = !st.hasVideo
+          ? 'Browse to a video to clip'
+          : (st.live ? 'Live stream detected' : 'Ready to clip');
         $('videoTitle').textContent = (st.meta && st.meta.title) || '';
-        $('bufferHint').textContent = st.captureAvailable
-          ? ('Replay buffer: ~' + st.bufferedSec + 's captured' + (st.recording ? ' · recording in progress…' : ''))
-          : 'Direct capture unavailable on this player.';
-        $('fallbackBox').hidden = st.captureAvailable;
+        $('videoTitle').hidden = !st.hasVideo;
+        var pct = Math.min(100, ((st.bufferedSec || 0) / Math.max(1, settings.clipLengthSec)) * 100);
+        $('bufFill').style.width = st.captureAvailable ? (pct + '%') : '0%';
+        $('bufferHint').textContent = !st.hasVideo
+          ? 'No active video player on this page.'
+          : (st.captureAvailable
+            ? ('Replay buffer: ~' + st.bufferedSec + 's / ' + settings.clipLengthSec + 's' + (st.recording ? ' · recording…' : ''))
+            : 'Direct capture unavailable on this player.');
+        $('fallbackBox').hidden = !st.hasVideo || st.captureAvailable;
         $('clipLast').disabled = !st.hasVideo;
         $('recordNext').disabled = !st.hasVideo;
-        $('recordNext').innerHTML = st.recording ? '■ Stop &amp; save' : '● Record next <span class="len">' + settings.clipLengthSec + '</span>s';
+        $('recordNextLabel').innerHTML = st.recording
+          ? 'Stop &amp; save'
+          : 'Record <span class="len">' + settings.clipLengthSec + '</span>s';
       } else {
-        $('statusLine').textContent = 'Reload the Rumble tab to activate the clipper';
-        $('bufferHint').textContent = 'If you just installed, refresh the page once.';
+        $('modeBadge').hidden = true;
+        $('statusLine').textContent = 'Reload the Rumble tab to activate';
+        $('bufferHint').textContent = 'If you just installed or updated, refresh the tab once.';
+        $('bufFill').style.width = '0%';
       }
     });
   }
 
+  function clearThumbUrls() {
+    thumbUrls.forEach(function (u) { URL.revokeObjectURL(u); });
+    thumbUrls = [];
+  }
+
   function refreshRecent() {
     DB.listClips(5).then(function (clips) {
+      clearThumbUrls();
       var wrap = $('recentList'); wrap.textContent = '';
-      if (!clips.length) { wrap.innerHTML = '<p class="muted">No clips yet.</p>'; return; }
+      if (!clips.length) { wrap.innerHTML = '<p class="muted empty-msg">No clips saved yet.</p>'; return; }
       clips.forEach(function (c) {
         var b = document.createElement('button');
         b.className = 'recent';
         var img = document.createElement('img'); img.alt = '';
-        if (c.thumb) img.src = URL.createObjectURL(c.thumb);
+        if (c.thumb) {
+          var u = URL.createObjectURL(c.thumb);
+          thumbUrls.push(u);
+          img.src = u;
+        }
         var mid = document.createElement('span');
         mid.innerHTML = '<span class="t"></span><span class="m"></span>';
         mid.querySelector('.t').textContent = c.title || 'Rumble clip';
@@ -114,7 +137,7 @@
       b.addEventListener('click', function () {
         var fmt = b.getAttribute('data-format');
         setFormatUI(fmt);
-        SET.save({ defaultFormat: fmt }).then(function () { toast('Default: ' + (fmt === '9x16' ? 'vertical 9:16' : 'horizontal 16:9')); });
+        SET.save({ defaultFormat: fmt }).then(function () { toast('Default format: ' + fmt.replace('x', ':')); });
       });
     });
     $('openLibrary').addEventListener('click', function () {
@@ -126,6 +149,7 @@
       chrome.tabs.create({ url: 'https://rumble.com/' }); window.close();
     });
     setInterval(refreshStatus, 2000);
+    window.addEventListener('unload', clearThumbUrls);
   }
 
   SET.load().then(function (s) {

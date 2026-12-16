@@ -6,53 +6,77 @@
 <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-<header>
-  <img src="../../icons/icon32.png" alt="" width="26" height="26">
-  <div><strong>Clipper for Rumble</strong><span id="statusLine">Checking this tab…</span></div>
+<header class="head">
+  <div class="brand">
+    <img src="../../icons/icon32.png" alt="" width="28" height="28">
+    <div>
+      <div class="title-row">
+        <strong>Clipper for Rumble</strong>
+        <span class="pill" id="modeBadge" hidden>LIVE</span>
+      </div>
+      <span class="status" id="statusLine">Checking this tab…</span>
+    </div>
+  </div>
+  <button class="icon-btn" id="openOptions" title="Settings" aria-label="Settings">⚙</button>
 </header>
 
-<section id="onRumble" hidden>
+<section id="onRumble" class="card" hidden>
   <p class="video-title" id="videoTitle"></p>
   <div class="grid">
-    <button class="btn primary" id="clipLast">✂ Clip last <span class="len">30</span>s</button>
-    <button class="btn" id="recordNext">● Record next <span class="len">30</span>s</button>
+    <button class="btn primary" id="clipLast">
+      <span class="btn-ico">✂</span>
+      <span>Clip last <span class="len">30</span>s</span>
+    </button>
+    <button class="btn" id="recordNext">
+      <span class="rec-dot"></span>
+      <span id="recordNextLabel">Record <span class="len">30</span>s</span>
+    </button>
   </div>
-  <p class="hint" id="bufferHint"></p>
+  <div class="buf-row">
+    <span class="hint" id="bufferHint">Checking buffer…</span>
+    <span class="buf-bar"><span id="bufFill"></span></span>
+  </div>
   <div class="fmt-row">
-    <span>Default format</span>
+    <span class="fmt-label">Default format</span>
     <div class="seg" role="group" aria-label="Default export format">
-      <button data-format="9x16" class="seg-btn">9:16 Vertical</button>
-      <button data-format="16x9" class="seg-btn">16:9 Horizontal</button>
+      <button data-format="9x16" class="seg-btn">9:16</button>
+      <button data-format="16x9" class="seg-btn">16:9</button>
+      <button data-format="1x1" class="seg-btn">1:1</button>
+      <button data-format="4x5" class="seg-btn">4:5</button>
     </div>
   </div>
   <div id="fallbackBox" class="fallback" hidden>
-    <p><strong>Player blocks direct capture.</strong> Record the whole tab instead — the editor crops to the player.</p>
-    <button class="btn" id="tabCaptureBtn">Record tab for <span class="len">30</span>s</button>
-    <button class="btn ghost" id="tabStopBtn" hidden>Stop tab recording</button>
+    <p><strong>Direct capture unavailable.</strong> Record the tab instead — the editor crops automatically to the player.</p>
+    <div class="fallback-actions">
+      <button class="btn wide" id="tabCaptureBtn">Record tab (<span class="len">30</span>s)</button>
+      <button class="btn danger wide" id="tabStopBtn" hidden>■ Stop &amp; save</button>
+    </div>
   </div>
 </section>
 
-<section id="offRumble" hidden>
-  <p>Open a video or live stream on <strong>rumble.com</strong>, then:</p>
+<section id="offRumble" class="card off-card" hidden>
+  <p class="off-lead">Open any video or live stream on <strong>rumble.com</strong> to start clipping:</p>
   <ul>
-    <li>Click <strong>Clip last 30s</strong> under the player — or press <kbd>Alt+C</kbd></li>
-    <li>Trim, choose vertical / horizontal, export with audio</li>
-    <li>Download and post to TikTok, Shorts, Reels, X…</li>
+    <li>Click <strong>Clip last 30s</strong> under the player or press <kbd>Alt+C</kbd></li>
+    <li>Trim, frame for 9:16 / 16:9 / 1:1 / 4:5 &amp; export with audio</li>
+    <li>Download and post to TikTok, Shorts, Reels, X &amp; more</li>
   </ul>
-  <button class="btn primary wide" id="goRumble">Open Rumble</button>
+  <button class="btn primary wide" id="goRumble">Open Rumble ↗</button>
 </section>
 
 <section class="library">
-  <div class="lib-head"><strong>Recent clips</strong><button class="link" id="openLibrary">Open editor →</button></div>
-  <div id="recentList"><p class="muted">No clips yet.</p></div>
+  <div class="lib-head">
+    <strong>Recent clips</strong>
+    <button class="link" id="openLibrary">Open Studio →</button>
+  </div>
+  <div id="recentList"><p class="muted empty-msg">No clips saved yet.</p></div>
 </section>
 
 <footer>
-  <button class="link" id="openOptions">Settings</button>
-  <span class="muted">·</span>
-  <span class="muted small">All processing is local. Unofficial — not affiliated with Rumble Inc.</span>
+  <span class="local-dot"></span>
+  <span class="muted small">100% local · Unofficial tool, not affiliated with Rumble Inc.</span>
 </footer>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status"></div>
 
 <script src="../lib/util.js"></script>
 <script src="../lib/clipdb.js"></script>

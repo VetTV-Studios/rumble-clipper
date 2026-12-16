@@ -53,12 +53,15 @@ near(right.sx + right.sw, 1920, 0.5, 'focus right');
 let zoomed = M.computeDrawRects(1920, 1080, 1080, 1920, 'fill', 0.5, 0.5, 2).main;
 near(zoomed.sw, fill.sw / 2, 0.5, 'zoom 2x halves sample width');
 
-/* ---- fit layouts keep the whole frame visible ---- */
+// fit layouts keep the whole frame visible at zoom=1, and preserve aspect ratio at zoom>1
 let fit = M.computeDrawRects(1920, 1080, 1080, 1920, 'fit-bars', 0.5, 0.5, 1).main;
 eq([fit.sw, fit.sh], [1920, 1080], 'fit samples whole source');
 near(fit.dw, 1080, 0.5, 'fit width = canvas width');
 near(fit.dh, 1080 * (1080 / 1920), 0.5, 'fit height letterboxed');
 near(fit.dy, (1920 - fit.dh) / 2, 0.5, 'fit vertically centred');
+let fitZoom = M.computeDrawRects(1920, 1080, 1080, 1920, 'fit-blur', 0.5, 0.5, 1.8).main;
+near(fitZoom.sw / fitZoom.sh, fitZoom.dw / fitZoom.dh, 0.01, 'fit zoom preserves aspect ratio without stretching');
+ok(fitZoom.sw < 1920 && fitZoom.dw === 1080, 'fit zoom crops width cleanly instead of squishing');
 let blur = M.computeDrawRects(1920, 1080, 1080, 1920, 'fit-blur', 0.5, 0.5, 1);
 ok(blur.bg && blur.bg.dw === 1080 && blur.bg.dh === 1920, 'fit-blur has full-frame backdrop');
 // horizontal target from vertical source (phone footage -> 16:9)
@@ -78,9 +81,11 @@ ok(M.locateTime(durs, 999).offset < 5, 't clamps inside last segment');
 const cap = SH.buildCaption({ title: 'Wild ending', channel: 'ExampleChan', pageUrl: 'https://rumble.com/v123', hashtags: ['Rumble', 'clips'] });
 ok(cap.includes('Wild ending') && cap.includes('#Rumble') && cap.includes('rumble.com/v123'), 'caption has title, tags, link');
 const pages = SH.UPLOAD_PAGES.map(p => p.id);
-['tiktok', 'youtube', 'instagram', 'facebook', 'x'].forEach(id => ok(pages.includes(id), 'upload page: ' + id));
+['tiktok', 'youtube', 'instagram', 'facebook', 'x', 'threads', 'bluesky', 'rumble'].forEach(id => ok(pages.includes(id), 'upload page: ' + id));
 const links = SH.linkShareUrls('https://rumble.com/v123', 'Hi there');
 ok(links.every(l => /^https:|^mailto:/.test(l.url)), 'link-share urls valid');
+ok(links.find(l => l.id === 'x').url.startsWith('https://x.com/intent/post?'), 'x intent uses x.com/intent/post');
 ok(links.find(l => l.id === 'x').url.includes(encodeURIComponent('https://rumble.com/v123')), 'x intent carries url');
+ok(links.find(l => l.id === 'bluesky').url.startsWith('https://bsky.app/intent/compose?'), 'bluesky intent valid');
 
 console.log(`All ${passed} assertions passed ✔`);

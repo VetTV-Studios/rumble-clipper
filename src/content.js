@@ -1,7 +1,7 @@
 /* Clipper for Rumble — content script (runs on rumble.com pages).
  *
  * Three ways to make a clip, all captured locally with audio:
- *   1. "Clip last 30s"  — instant-replay ring buffer (5s segments)
+ *   1. "Clip last 30s"  — instant-replay ring buffer (5s segments, pauses when video pauses)
  *   2. "Replay last 30s"— VOD fallback: seek back, record, restore position
  *   3. "Record next 30s"— forward recording (great for live streams)
  *
@@ -24,10 +24,11 @@
 
   var state = {
     video: null, stream: null, mime: '',
-    bufferRecorder: null, bufferChunks: [], segments: [], // {blob, at:performance.now, vTime}
+    bufferRecorder: null, segments: [], // {blob, at:Date.now, durSec, vTime}
     bufferTimer: 0, bufferRunning: false,
-    manual: null, // {recorder, chunks, startedAt, timer, mode, restore}
-    ui: {}, bridgeReady: null, lastUrl: location.href
+    manual: null, // {recorder, startedAt, seconds, mode, discard, timer}
+    ui: {}, collapsed: false, posRaf: 0,
+    bridgeReady: null, lastUrl: location.href
   };
 
   /* ---------------- settings ---------------- */
@@ -35,6 +36,7 @@
     try {
       chrome.storage.sync.get(DEFAULTS, function (items) {
         if (!chrome.runtime.lastError && items) settings = Object.assign({}, DEFAULTS, items);
+        state.mime = U.pickMimeType(settings.preferMp4);
         syncBufferWithSettings();
         refreshButtonLabels();
       });
@@ -44,7 +46,9 @@
     chrome.storage.onChanged.addListener(function (changes, area) {
       if (area !== 'sync' && area !== 'local') return;
       Object.keys(changes).forEach(function (k) { settings[k] = changes[k].newValue; });
-      syncBufferWithSettings(); refreshButtonLabels();
+      if (changes.preferMp4) state.mime = U.pickMimeType(settings.preferMp4);
+      syncBufferWithSettings();
+      refreshButtonLabels();
     });
   } catch (e) { /* noop */ }
 
@@ -55,6 +59,7 @@
     videos.forEach(function (v) {
       var r = v.getBoundingClientRect();
       var area = Math.max(0, r.width) * Math.max(0, r.height);
+      if (area < 16000) return; // ignore tiny preview thumbnails
       if (v.readyState > 0 || v.currentSrc || v.srcObject) area *= 2;
       if (area > bestArea) { bestArea = area; best = v; }
     });
@@ -69,6 +74,7 @@
       var h1 = document.querySelector('h1');
       title = h1 ? h1.textContent.trim() : document.title.replace(/\s*[-|]\s*Rumble.*$/i, '').trim();
     }
+    title = title.replace(/\s*[-|]\s*Rumble\s*$/i, '').trim();
     var channel = '';
     var ch = document.querySelector('[rel="author"], .media-heading a, a[data-testid="channel-name"], .channel-name, .video-poster a');
     if (ch) channel = ch.textContent.trim();
@@ -88,7 +94,7 @@
   /* ---------------- capture stream ---------------- */
   function getCaptureStream(video) {
     if (state.stream && state.video === video &&
-        state.stream.getTracks().some(function (t) { return t.readyState === 'live'; })) {
+        state.stream.getVideoTracks().some(function (t) { return t.readyState === 'live'; })) {
       return state.stream;
     }
     var s = null;
@@ -105,7 +111,7 @@
   function startBuffer() {
     if (state.bufferRunning || !settings.bufferEnabled) return;
     var video = findMainVideo();
-    if (!video) return;
+    if (!video || video.paused || video.ended) return;
     var stream = getCaptureStream(video);
     if (!stream) return;
     state.bufferRunning = true;
@@ -114,26 +120,40 @@
 
   function nextSegment() {
     if (!state.bufferRunning) return;
-    var stream = state.stream;
+    var video = state.video;
+    if (!video || video.paused || video.ended || !document.contains(video)) {
+      state.bufferRunning = false;
+      return;
+    }
+    var stream = getCaptureStream(video);
     if (!stream) { state.bufferRunning = false; return; }
     var chunks = [];
+    var segStart = Date.now();
     var rec;
     try {
       rec = new MediaRecorder(stream, {
         mimeType: state.mime || undefined, videoBitsPerSecond: 8000000, audioBitsPerSecond: 192000
       });
-    } catch (e) { state.bufferRunning = false; return; }
+    } catch (e) {
+      try { rec = new MediaRecorder(stream, { videoBitsPerSecond: 8000000, audioBitsPerSecond: 192000 }); }
+      catch (e2) { state.bufferRunning = false; return; }
+    }
     state.mime = rec.mimeType || state.mime;
     rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
     rec.onstop = function () {
-      if (chunks.length && state.video && !state.video.paused || chunks.length) {
+      var elapsed = Math.max(0.2, Math.min(SEGMENT_MS / 1000 + 1, (Date.now() - segStart) / 1000));
+      if (chunks.length) {
         var blob = new Blob(chunks, { type: rec.mimeType || 'video/webm' });
         if (blob.size > 1000) {
-          state.segments.push({ blob: blob, at: Date.now(), vTime: state.video ? state.video.currentTime : 0 });
+          state.segments.push({
+            blob: blob, at: Date.now(), durSec: elapsed,
+            vTime: video ? video.currentTime : 0
+          });
           trimSegments();
         }
       }
-      if (state.bufferRunning) nextSegment();
+      if (state.bufferRunning && video && !video.paused && !video.ended) nextSegment();
+      else state.bufferRunning = false;
     };
     state.bufferRecorder = rec;
     try { rec.start(250); } catch (e) { state.bufferRunning = false; return; }
@@ -143,12 +163,12 @@
   }
 
   function trimSegments() {
-    var keepMs = Math.max(settings.bufferSec, settings.clipLengthSec + 10) * 1000;
-    var now = Date.now();
-    while (state.segments.length > 1 && (now - state.segments[0].at > keepMs ||
-           state.segments.length > Math.ceil(keepMs / SEGMENT_MS) + 2)) {
+    var keepSec = Math.max(settings.bufferSec, settings.clipLengthSec + 10);
+    while (state.segments.length > 1 && bufferedSeconds() - state.segments[0].durSec > keepSec) {
       state.segments.shift();
     }
+    var maxSegs = Math.ceil(keepSec / (SEGMENT_MS / 1000)) + 4;
+    while (state.segments.length > maxSegs) state.segments.shift();
   }
 
   function stopBuffer() {
@@ -169,16 +189,20 @@
     return new Promise(function (resolve) {
       var rec = state.bufferRecorder;
       if (!state.bufferRunning || !rec || rec.state === 'inactive') return resolve();
+      var settled = false;
+      var finish = function () { if (!settled) { settled = true; resolve(); } };
       var prevStop = rec.onstop;
-      rec.onstop = function () { if (prevStop) prevStop(); resolve(); };
+      rec.onstop = function () { if (prevStop) prevStop(); finish(); };
       clearTimeout(state.bufferTimer);
-      try { rec.stop(); } catch (e) { resolve(); }
-      setTimeout(resolve, 1200);
+      try { rec.stop(); } catch (e) { finish(); }
+      setTimeout(finish, 1200);
     });
   }
 
   function bufferedSeconds() {
-    return state.segments.length * (SEGMENT_MS / 1000);
+    return state.segments.reduce(function (sum, s) {
+      return sum + (s.durSec || (SEGMENT_MS / 1000));
+    }, 0);
   }
 
   /* ---------------- clip actions ---------------- */
@@ -196,8 +220,12 @@
         }
         return toast('Buffering… try again in a few seconds (' + Math.round(have) + 's captured so far).', 'error');
       }
-      var count = Math.min(state.segments.length, Math.ceil(need / (SEGMENT_MS / 1000)));
-      var picked = state.segments.slice(-count);
+      var picked = [], acc = 0;
+      for (var i = state.segments.length - 1; i >= 0; i--) {
+        picked.unshift(state.segments[i]);
+        acc += state.segments[i].durSec || (SEGMENT_MS / 1000);
+        if (acc >= need) break;
+      }
       var meta = pageMeta();
       return saveClip(picked.map(function (s) { return s.blob; }), 'buffer', meta).then(function (clipId) {
         toast('Clip saved — opening editor…');
@@ -298,7 +326,10 @@
       };
       window.addEventListener('message', onMsg);
       (document.documentElement || document.body).appendChild(iframe);
-      setTimeout(function () { reject(new Error('Clip storage bridge timed out.')); }, 8000);
+      setTimeout(function () {
+        state.bridgeReady = null;
+        reject(new Error('Clip storage bridge timed out.'));
+      }, 8000);
     });
     return state.bridgeReady;
   }
@@ -341,18 +372,24 @@
     toast('Clip failed: ' + (err && err.message ? err.message : 'unknown error'), 'error', 7000);
   }
 
-  /* ---------------- UI: player button + floating panel ---------------- */
-  var SCISSORS = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="6" r="2.6"/><circle cx="6" cy="18" r="2.6"/><path d="M8.2 7.8 20 19M8.2 16.2 20 5"/></svg>';
+  /* ---------------- UI: studio floating/docked control bar ---------------- */
+  var SCISSORS = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="6" cy="6" r="2.6"/><circle cx="6" cy="18" r="2.6"/><path d="M8.2 7.8 20 19M8.2 16.2 20 5"/></svg>';
+  var FILM_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>';
 
   function buildUI() {
     if (document.getElementById('rc-clipper-root')) return;
     var root = document.createElement('div');
     root.id = 'rc-clipper-root';
     root.innerHTML =
-      '<div class="rc-panel" role="group" aria-label="Rumble Clipper">' +
+      '<div class="rc-panel" id="rc-panel" role="group" aria-label="Clipper for Rumble" hidden>' +
         '<button class="rc-btn rc-btn-main" id="rc-btn-clip" title="Save the last 30 seconds as a clip (Alt+C)">' + SCISSORS + '<span id="rc-btn-clip-label">Clip last 30s</span></button>' +
-        '<button class="rc-btn" id="rc-btn-rec" title="Record the next 30 seconds (Alt+Shift+R)"><span class="rc-dot"></span><span id="rc-btn-rec-label">Record 30s</span></button>' +
-        '<span class="rc-buffer" id="rc-buffer-meter" title="Replay buffer"><span class="rc-buffer-fill" id="rc-buffer-fill"></span></span>' +
+        '<button class="rc-btn rc-hide-collapsed" id="rc-btn-rec" title="Record the next 30 seconds (Alt+Shift+R)"><span class="rc-dot"></span><span id="rc-btn-rec-label">Record 30s</span></button>' +
+        '<div class="rc-buffer-wrap rc-hide-collapsed" id="rc-buffer-meter" title="Instant-replay buffer">' +
+          '<span class="rc-buffer"><span class="rc-buffer-fill" id="rc-buffer-fill"></span></span>' +
+          '<span class="rc-buffer-sec" id="rc-buffer-sec">0s</span>' +
+        '</div>' +
+        '<button class="rc-btn rc-btn-icon rc-hide-collapsed" id="rc-btn-editor" title="Open clip editor & library" aria-label="Open clip editor">' + FILM_ICON + '</button>' +
+        '<button class="rc-btn rc-btn-icon rc-btn-collapse" id="rc-btn-collapse" title="Minimize clipper bar" aria-label="Minimize clipper bar">–</button>' +
       '</div>' +
       '<div class="rc-toast" id="rc-toast" role="status"></div>' +
       '<div class="rc-countdown" id="rc-countdown" hidden>' +
@@ -363,35 +400,60 @@
     document.documentElement.appendChild(root);
     state.ui = {
       root: root,
+      panel: root.querySelector('#rc-panel'),
       clipBtn: root.querySelector('#rc-btn-clip'),
       recBtn: root.querySelector('#rc-btn-rec'),
+      editorBtn: root.querySelector('#rc-btn-editor'),
+      collapseBtn: root.querySelector('#rc-btn-collapse'),
       toastEl: root.querySelector('#rc-toast'),
       countdown: root.querySelector('#rc-countdown'),
       countdownText: root.querySelector('#rc-countdown-text'),
-      bufferFill: root.querySelector('#rc-buffer-fill')
+      bufferFill: root.querySelector('#rc-buffer-fill'),
+      bufferSec: root.querySelector('#rc-buffer-sec'),
+      bufferWrap: root.querySelector('#rc-buffer-meter')
     };
     state.ui.clipBtn.addEventListener('click', function () { clipFromBuffer(); });
     state.ui.recBtn.addEventListener('click', function () { recordNext(); });
+    state.ui.editorBtn.addEventListener('click', function () {
+      try { chrome.runtime.sendMessage({ type: 'rc:open-editor', clipId: null }); } catch (e) { /* noop */ }
+    });
+    state.ui.collapseBtn.addEventListener('click', function () {
+      state.collapsed = !state.collapsed;
+      state.ui.panel.classList.toggle('rc-collapsed', state.collapsed);
+      state.ui.collapseBtn.textContent = state.collapsed ? '+' : '–';
+      state.ui.collapseBtn.title = state.collapsed ? 'Expand clipper bar' : 'Minimize clipper bar';
+    });
     root.querySelector('#rc-countdown-stop').addEventListener('click', function () { stopManualRecord(true); });
     root.querySelector('#rc-countdown-cancel').addEventListener('click', function () { stopManualRecord(false); toast('Recording discarded.'); });
     setInterval(updateBufferMeter, 1000);
-    positionPanel();
+    schedulePosition();
+  }
+
+  function schedulePosition() {
+    if (state.posRaf) return;
+    state.posRaf = requestAnimationFrame(function () {
+      state.posRaf = 0;
+      positionPanel();
+    });
   }
 
   function positionPanel() {
-    // Sit just under the player when we can find it; else float bottom-right.
-    var panel = state.ui.root && state.ui.root.querySelector('.rc-panel');
+    var panel = state.ui.panel;
     if (!panel) return;
+    if (document.fullscreenElement) { panel.hidden = true; return; }
     var v = findMainVideo();
-    if (v) {
-      var r = v.getBoundingClientRect();
-      if (r.width > 200) {
-        panel.style.left = Math.max(8, r.left + window.scrollX) + 'px';
-        panel.style.top = (r.bottom + window.scrollY + 8) + 'px';
-        panel.style.right = 'auto'; panel.style.bottom = 'auto';
-        panel.style.position = 'absolute';
-        return;
-      }
+    if (!v) { panel.hidden = true; return; }
+    panel.hidden = false;
+    var r = v.getBoundingClientRect();
+    if (r.width > 240 && r.bottom > 40 && r.top < window.innerHeight) {
+      // Float neatly at bottom-right just under the player edge without covering Rumble's title on the left.
+      var panelW = panel.offsetWidth || 320;
+      var left = Math.max(8, Math.min(window.innerWidth - panelW - 12, r.right - panelW)) + window.scrollX;
+      panel.style.left = left + 'px';
+      panel.style.top = (r.bottom + window.scrollY + 8) + 'px';
+      panel.style.right = 'auto'; panel.style.bottom = 'auto';
+      panel.style.position = 'absolute';
+      return;
     }
     panel.style.position = 'fixed'; panel.style.right = '16px'; panel.style.bottom = '16px';
     panel.style.left = 'auto'; panel.style.top = 'auto';
@@ -405,11 +467,18 @@
 
   function updateBufferMeter() {
     if (!state.ui.bufferFill) return;
-    var pct = Math.min(100, (bufferedSeconds() / Math.max(1, settings.clipLengthSec)) * 100);
+    var secs = Math.round(bufferedSeconds());
+    var pct = Math.min(100, (secs / Math.max(1, settings.clipLengthSec)) * 100);
     state.ui.bufferFill.style.width = pct + '%';
-    state.ui.bufferFill.parentElement.title = settings.bufferEnabled
-      ? 'Replay buffer: ~' + Math.round(bufferedSeconds()) + 's captured'
-      : 'Replay buffer is off (enable it in options)';
+    if (state.ui.bufferSec) {
+      state.ui.bufferSec.textContent = settings.bufferEnabled ? (secs + 's') : 'off';
+    }
+    if (state.ui.bufferWrap) {
+      state.ui.bufferWrap.classList.toggle('rc-buffer-ready', settings.bufferEnabled && secs >= settings.clipLengthSec);
+      state.ui.bufferWrap.title = settings.bufferEnabled
+        ? 'Replay buffer: ~' + secs + 's / ' + settings.clipLengthSec + 's captured'
+        : 'Replay buffer is off (enable it in Settings)';
+    }
   }
 
   var toastTimer = 0;
@@ -468,9 +537,11 @@
     if (v && v !== state.video) {
       stopBuffer(); state.segments = []; state.stream = null; state.video = v;
       state.mime = U.pickMimeType(settings.preferMp4);
+      if (!v.paused && !v.ended) startBuffer();
+    } else if (v && !state.bufferRunning && settings.bufferEnabled && !v.paused && !v.ended) {
       startBuffer();
     }
-    positionPanel();
+    schedulePosition();
   }
 
   var mo = new MutationObserver(function () {
@@ -488,13 +559,20 @@
     loadSettings();
     buildUI();
     refreshButtonLabels();
-    state.mime = U.pickMimeType(true);
+    state.mime = U.pickMimeType(settings.preferMp4);
     if (document.documentElement) mo.observe(document.documentElement, { childList: true, subtree: true });
     setTimeout(onVideoChange, 600);
-    window.addEventListener('resize', positionPanel);
-    window.addEventListener('scroll', positionPanel, { passive: true });
+    window.addEventListener('resize', schedulePosition);
+    window.addEventListener('scroll', schedulePosition, { passive: true });
+    document.addEventListener('fullscreenchange', schedulePosition);
     document.addEventListener('play', function (e) {
       if (e.target && e.target.tagName === 'VIDEO') onVideoChange();
+    }, true);
+    document.addEventListener('pause', function (e) {
+      if (e.target && e.target === state.video) stopBuffer();
+    }, true);
+    document.addEventListener('ended', function (e) {
+      if (e.target && e.target === state.video) stopBuffer();
     }, true);
   }
 

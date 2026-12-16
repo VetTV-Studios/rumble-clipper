@@ -63,13 +63,17 @@
       return { main: { sx: sx, sy: sy, sw: sw, sh: sh, dx: 0, dy: 0, dw: dstW, dh: dstH } };
     }
 
-    // fit: whole source visible, centred (zoom>1 pushes into a mild crop)
+    // fit: whole source visible at zoom=1; zoom>1 magnifies proportionally
+    // and crops overflow cleanly so the source aspect ratio is never distorted.
     var scale = Math.min(dstW / srcW, dstH / srcH) * zoom;
-    var dw = Math.min(dstW, srcW * scale), dh = Math.min(dstH, srcH * scale);
+    var scaledW = srcW * scale, scaledH = srcH * scale;
+    var dw = Math.min(dstW, scaledW), dh = Math.min(dstH, scaledH);
+    var fitSw = Math.min(srcW, dw / scale), fitSh = Math.min(srcH, dh / scale);
+    var fitSx = (srcW - fitSw) * focusX, fitSy = (srcH - fitSh) * focusY;
     var res = {
       main: {
-        sx: 0, sy: 0, sw: srcW, sh: srcH,
-        dx: (dstW - dw) / 2, dy: (dstH - dh) * focusY, dw: dw, dh: dh
+        sx: fitSx, sy: fitSy, sw: fitSw, sh: fitSh,
+        dx: (dstW - dw) * focusX, dy: (dstH - dh) * focusY, dw: dw, dh: dh
       }
     };
     if (layout === 'fit-blur') {
@@ -155,7 +159,7 @@
     });
   }
 
-  /** Probe every segment's real duration + dimensions. */
+  /** Probe every segment's real duration + dimensions (revokes temp URLs). */
   function probeSegments(blobs) {
     var video = document.createElement('video');
     video.muted = true; video.playsInline = true; video.preload = 'auto';
@@ -165,9 +169,10 @@
       chain = chain.then(function () {
         return loadSegment(video, blob).then(function (r) {
           results[i] = {
-            duration: r.duration, url: r.url,
+            duration: r.duration,
             width: video.videoWidth, height: video.videoHeight
           };
+          URL.revokeObjectURL(r.url);
         });
       });
     });
@@ -178,27 +183,26 @@
   }
 
   function drawFrame(ctx, video, opts, size) {
-    var rects = computeDrawRects(video.videoWidth, video.videoHeight,
+    var c = opts.sourceCrop;
+    var effW = c && c.sw > 0 ? c.sw : video.videoWidth;
+    var effH = c && c.sh > 0 ? c.sh : video.videoHeight;
+    var ox = c && c.sw > 0 ? c.sx : 0;
+    var oy = c && c.sh > 0 ? c.sy : 0;
+    var rects = computeDrawRects(effW, effH,
       size.w, size.h, opts.layout, opts.focusX, opts.focusY, opts.zoom);
     ctx.save();
     if (opts.layout === 'fit-blur' && rects.bg) {
       ctx.filter = 'blur(40px) brightness(0.55) saturate(1.2)';
       var b = rects.bg;
       // overdraw edges so blur doesn't reveal transparency
-      ctx.drawImage(video, b.sx, b.sy, b.sw, b.sh, -size.w * 0.05, -size.h * 0.05, size.w * 1.1, size.h * 1.1);
+      ctx.drawImage(video, ox + b.sx, oy + b.sy, b.sw, b.sh, -size.w * 0.05, -size.h * 0.05, size.w * 1.1, size.h * 1.1);
       ctx.filter = 'none';
     } else if (opts.layout === 'fit-bars') {
       ctx.fillStyle = opts.barColor || '#000000';
       ctx.fillRect(0, 0, size.w, size.h);
     }
     var m = rects.main;
-    if (opts.sourceCrop) { // tab-capture fallback: only draw the video's rect of the tab
-      var c = opts.sourceCrop;
-      ctx.drawImage(video, c.sx + m.sx * (c.sw / video.videoWidth), c.sy + m.sy * (c.sh / video.videoHeight),
-        m.sw * (c.sw / video.videoWidth), m.sh * (c.sh / video.videoHeight), m.dx, m.dy, m.dw, m.dh);
-    } else {
-      ctx.drawImage(video, m.sx, m.sy, m.sw, m.sh, m.dx, m.dy, m.dw, m.dh);
-    }
+    ctx.drawImage(video, ox + m.sx, oy + m.sy, m.sw, m.sh, m.dx, m.dy, m.dw, m.dh);
     drawOverlays(ctx, size, opts);
     ctx.restore();
   }
@@ -217,17 +221,38 @@
   function drawOverlays(ctx, size, opts) {
     var pad = Math.round(size.w * 0.045);
     if (opts.captionText) {
-      var fontPx = Math.max(20, Math.round(size.w * 0.042));
-      ctx.font = '700 ' + fontPx + 'px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+      var style = opts.captionStyle || 'pill';
+      var fontPx = Math.max(20, Math.round(size.w * (style === 'outline' ? 0.048 : 0.042)));
+      ctx.font = (style === 'outline' ? '800 ' : '700 ') + fontPx + 'px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'top';
       var lines = wrapText(ctx, opts.captionText, size.w - pad * 2);
       var lh = fontPx * 1.25, boxH = lines.length * lh + pad * 0.8;
-      var y = opts.captionPosition === 'top' ? pad : size.h - boxH - pad - (opts.attribution ? fontPx * 1.1 : 0);
-      ctx.fillStyle = 'rgba(0,0,0,0.55)';
-      roundRect(ctx, pad * 0.5, y - pad * 0.35, size.w - pad, boxH, Math.round(fontPx * 0.35));
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      lines.forEach(function (line, i) { ctx.fillText(line, size.w / 2, y + i * lh); });
+      var y = opts.captionPosition === 'top' ? pad : size.h - boxH - pad - (opts.attribution ? fontPx * 1.15 : 0);
+      if (style === 'bar') {
+        ctx.fillStyle = 'rgba(10,14,10,0.82)';
+        ctx.fillRect(0, y - pad * 0.35, size.w, boxH);
+        ctx.fillStyle = '#8dc63f';
+        ctx.fillRect(0, y - pad * 0.35, size.w, Math.max(2, Math.round(fontPx * 0.09)));
+        ctx.fillStyle = '#ffffff';
+        lines.forEach(function (line, i) { ctx.fillText(line, size.w / 2, y + i * lh); });
+      } else if (style === 'outline') {
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = Math.max(4, Math.round(fontPx * 0.16));
+        ctx.strokeStyle = 'rgba(0,0,0,0.9)';
+        ctx.shadowColor = 'rgba(0,0,0,0.65)'; ctx.shadowBlur = Math.round(fontPx * 0.25);
+        ctx.fillStyle = '#ffffff';
+        lines.forEach(function (line, i) {
+          ctx.strokeText(line, size.w / 2, y + i * lh);
+          ctx.fillText(line, size.w / 2, y + i * lh);
+        });
+        ctx.shadowBlur = 0;
+      } else {
+        ctx.fillStyle = 'rgba(0,0,0,0.62)';
+        roundRect(ctx, pad * 0.5, y - pad * 0.35, size.w - pad, boxH, Math.round(fontPx * 0.35));
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        lines.forEach(function (line, i) { ctx.fillText(line, size.w / 2, y + i * lh); });
+      }
     }
     if (opts.attribution) {
       var apx = Math.max(14, Math.round(size.w * 0.026));
@@ -238,6 +263,41 @@
       ctx.fillText(opts.attribution, size.w / 2, size.h - Math.round(size.h * 0.018));
       ctx.shadowBlur = 0;
     }
+  }
+
+  /**
+   * Preview-only safe-zone overlay (TikTok / Shorts / Reels UI chrome).
+   * Drawn ONLY on the editor preview canvas — never burned into exports.
+   */
+  function drawSafeZones(ctx, size, format) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(255, 82, 82, 0.16)';
+    ctx.strokeStyle = 'rgba(141, 198, 63, 0.72)';
+    ctx.setLineDash([6, 5]);
+    ctx.lineWidth = Math.max(1.5, size.w * 0.003);
+    if (format === '9x16') {
+      var topH = Math.round(size.h * 0.12);
+      var botH = Math.round(size.h * 0.22);
+      var rightW = Math.round(size.w * 0.15);
+      ctx.fillRect(0, 0, size.w, topH);
+      ctx.fillRect(0, size.h - botH, size.w, botH);
+      ctx.fillRect(size.w - rightW, topH, rightW, size.h - topH - botH);
+      ctx.strokeRect(Math.round(size.w * 0.04), topH, size.w - rightW - Math.round(size.w * 0.04), size.h - topH - botH);
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.font = '600 ' + Math.max(11, Math.round(size.w * 0.024)) + 'px system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('SHORTS / REELS / TIKTOK SAFE ZONE', (size.w - rightW) / 2, topH + 14);
+    } else {
+      var mX = Math.round(size.w * 0.05), mY = Math.round(size.h * 0.08);
+      ctx.strokeRect(mX, mY, size.w - mX * 2, size.h - mY * 2);
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(255,255,255,0.82)';
+      ctx.font = '600 ' + Math.max(11, Math.round(size.w * 0.02)) + 'px system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillText('TITLE SAFE AREA', size.w / 2, mY + 6);
+    }
+    ctx.restore();
   }
 
   function roundRect(ctx, x, y, w, h, r) {
@@ -259,6 +319,7 @@
       var iv = setInterval(function () { if (stream.getAudioTracks().length) finish(); }, 50);
       function finish() {
         if (done) return; done = true; clearInterval(iv);
+        if (stream.removeEventListener) stream.removeEventListener('addtrack', finish);
         resolve(stream.getAudioTracks());
       }
       if (stream.addEventListener) stream.addEventListener('addtrack', finish);
@@ -435,8 +496,13 @@
         c.width = Math.round((video.videoWidth || 320) * scale);
         c.height = Math.round((video.videoHeight || 180) * scale);
         c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+        return new Promise(function (res) { c.toBlob(res, 'image/jpeg', 0.72); });
+      }).then(function (blob) {
         URL.revokeObjectURL(loaded.url);
-        return new Promise(function (res) { c.toBlob(res, 'image/jpeg', 0.7); });
+        return blob;
+      }, function (err) {
+        URL.revokeObjectURL(loaded.url);
+        throw err;
       });
     });
   }
@@ -445,6 +511,6 @@
     FORMATS: FORMATS, outputSize: outputSize, computeDrawRects: computeDrawRects,
     locateTime: locateTime, totalDuration: totalDuration,
     probeSegments: probeSegments, exportClip: exportClip,
-    captureThumbnail: captureThumbnail, drawFrame: drawFrame
+    captureThumbnail: captureThumbnail, drawFrame: drawFrame, drawSafeZones: drawSafeZones
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

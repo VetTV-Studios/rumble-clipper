@@ -7,15 +7,17 @@ Everything to paste into the [Developer Dashboard](https://chrome.google.com/web
 - **Promo tile (440×280):** `docs/assets/promo-tile-440x280.png`
 - **Homepage / Showcase:** https://www.vettvstudios.com/rumble-clipper (GitHub Pages mirror: https://vettv-studios.github.io/rumble-clipper/)
 
+> **Policy note (Yellow Argon compliance):** The detailed description below avoids lists of third-party social brand names and repetitive keywords so it complies cleanly with Chrome Web Store metadata / keyword-spam policies.
+
 ## What's new in v1.1.0 (paste into "What's new" / release notes)
 
 ```
 v1.1.0 — Clip Studio Overhaul & Reliability Fixes
-• Fixed replay buffer overwriting moments when video is paused (buffer now pauses cleanly with playback).
-• Modernized Clip Studio editor, toolbar popup, settings page, and collapsible in-page bar (auto-hides on homepage & fullscreen).
-• Added visual trim highlight bar, I/O and arrow-key trimming, preview-only TikTok/Shorts/Reels safe-zone guides, 3 caption styles (Dark Pill, Bold Outline, Studio Bar), inline clip rename, and clip library search.
-• Fixed zoom aspect-ratio distortion on Fit Blur / Fit Bars layouts, improved tab-capture crop accuracy, kept tab audio audible during tab recording, and fixed blob URL memory leaks.
-• Updated X share intent and added Threads & Bluesky quick-post buttons plus automatic #Shorts hashtag on 9:16 clips.
+• Fixed replay buffer overwriting moments when playback is paused (the buffer now pauses cleanly with the video).
+• Redesigned Clip Studio editor, toolbar popup, settings page, and collapsible in-page clipper bar (auto-hides on homepage and fullscreen).
+• Added visual trim highlight bar, I/O and arrow-key trimming, preview-only vertical safe-zone guides, 3 caption styles (Dark Pill, Bold Outline, Studio Bar), inline clip rename, and clip library search.
+• Fixed zoom aspect-ratio distortion on fit layouts, improved tab-capture crop accuracy, kept tab audio audible during tab recording, and fixed memory leaks.
+• Improved quick-share caption formatting and added automatic #Shorts tagging for 9:16 vertical exports.
 ```
 
 ## Listing
@@ -25,43 +27,43 @@ v1.1.0 — Clip Studio Overhaul & Reliability Fixes
 - **Category:** Entertainment (secondary fit: Social & Communication)
 - **Language:** English
 
-### Detailed description
+### Detailed description (Yellow Argon–compliant — paste into Store Listing)
 
 ```
-Turn any Rumble moment into a ready-to-post clip — in about 30 seconds.
+Turn any Rumble moment into a ready-to-share clip — in about 30 seconds.
 
 ✂ CLIP THE LAST 30 SECONDS
 Something great just happened? Click "Clip last 30s" (or press Alt+C).
-A rolling instant-replay buffer means the moment is already captured —
+A rolling instant-replay buffer keeps recent playback ready in memory —
 on regular videos and live streams alike — and pauses automatically
-when you pause playback. Prefer to aim ahead? Record the next 30 seconds
-with a tap.
+when you pause playback. Prefer to capture ahead? Record the next 30
+seconds with a single click.
 
 📐 VERTICAL OR HORIZONTAL — WITH AUDIO
-• 9:16 vertical (1080×1920) for TikTok, YouTube Shorts & Reels
-• 16:9 horizontal (1920×1080) for YouTube, X & Rumble
-• 1:1 square and 4:5 portrait for feeds
-Frame your way: fill/crop with focus + zoom controls, blurred-background
-fit, or solid bars. Toggle preview-only Shorts/Reels/TikTok safe-zone
-guides, add styled burned-in captions (Dark Pill, Bold Outline, or Studio
-Bar), and include an automatic credit line for the creator.
+• 9:16 vertical (1080×1920) for portrait short-form feeds
+• 16:9 horizontal (1920×1080) for widescreen video
+• 1:1 square and 4:5 portrait formats
+Frame your clip with fill/crop (plus focus and zoom controls),
+blurred-background fit, or solid bars. Toggle preview-only vertical
+safe-zone guides, add styled burned-in captions (Dark Pill, Bold
+Outline, or Studio Bar), and include an optional creator credit line.
 
-⬇ DOWNLOAD & POST IN SECONDS
-Export locally as MP4 (where supported) or WebM — audio always included.
-Download, then use the one-click "Post to…" buttons (TikTok, YouTube
-Shorts, Instagram/Facebook Reels, X, Threads, Bluesky, Rumble): the
-upload page opens with your caption already copied. Attach, paste, post.
+⬇ DOWNLOAD & SHARE IN SECONDS
+Export locally as MP4 (where Chrome supports it) or WebM — audio is
+always included. Download your finished clip, then use the built-in
+quick-share buttons to open your chosen upload page with your post
+caption already copied to your clipboard.
 
 🔒 PRIVATE BY DESIGN
 No account. No servers. No tracking. Capturing, editing, rendering, and
-storage all happen on your device. The extension makes zero network
-requests and only runs on rumble.com.
+storage all happen locally on your device. The extension makes zero
+network requests and only runs on rumble.com.
 
 ALSO INCLUDED
-• Visual trim timeline + I/O & arrow-key shortcuts + 15s / 30s / 60s presets
-• Searchable local clip library with inline renaming & thumbnails
-• Collapsible in-page studio bar (auto-hides on homepage & fullscreen)
-• Tab-capture fallback with audio passthrough if a player blocks direct capture
+• Visual trim timeline with I/O and arrow-key shortcuts plus 15s / 30s / 60s presets
+• Searchable local clip library with inline renaming and thumbnails
+• Collapsible in-page studio bar that hides automatically on non-video pages and fullscreen
+• Optional tab-capture fallback with audio passthrough if a player blocks direct capture
 
 Unofficial tool by VetTV Studios — not affiliated with Rumble Inc.
 Please respect creators' rights and Rumble's Terms of Service when sharing clips.
@@ -72,7 +74,7 @@ Please respect creators' rights and Rumble's Terms of Service when sharing clips
 1. Rumble video playing with the modernized floating "Clip last 30s / Record 30s" studio pill bar.
 2. Clip Studio in 9:16 vertical with blurred background, safe-zone guide toggle, and styled caption.
 3. Clip Studio in 16:9 horizontal with visual range-highlight trim timeline.
-4. "Your clip is ready" panel with Download + Post to… buttons (TikTok, Shorts, Reels, X, Threads, Bluesky, Rumble).
+4. "Your clip is ready" panel with Download and quick-share buttons.
 5. Modernized popup showing live buffer bar, 4-format selector, and recent clips.
 
 Promotional tile (440×280): ready to upload at `docs/assets/promo-tile-440x280.png`.
@@ -119,6 +121,7 @@ All processing is local; the extension makes no network requests.
 - [x] `npm test` and `npm run validate` pass.
 - [x] Version bumped to `1.1.0` in `manifest.json` and `package.json`.
 - [x] Fresh `dist/rumble-clipper-v1.1.0.zip` packaged via `npm run package`.
+- [x] Detailed description cleaned of brand-name lists (Yellow Argon policy compliant).
 - [x] Privacy policy hosted at `https://www.vettvstudios.com/rumble-clipper/privacy` and `https://vettv-studios.github.io/rumble-clipper/privacy/`.
 - [x] Promo tile ready at `docs/assets/promo-tile-440x280.png`.
-- [ ] Upload `dist/rumble-clipper-v1.1.0.zip` in the Chrome Web Store Developer Dashboard and paste the v1.1.0 release notes above.
+- [ ] Paste the updated Yellow Argon–compliant description above into Store Listing and resubmit `v1.1.0`.

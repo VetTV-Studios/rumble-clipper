@@ -13,6 +13,8 @@
   <a href="https://www.vettvstudios.com/rumble-clipper"><img src="https://img.shields.io/badge/Website-vettvstudios.com-162117?style=for-the-badge&labelColor=0e1510" alt="Official Product Page"></a>
   <a href="https://github.com/VetTV-Studios/rumble-clipper/releases/latest"><img src="https://img.shields.io/badge/Release-v1.1.0-162117?style=for-the-badge&labelColor=0e1510" alt="Release v1.1.0"></a>
   <a href="PRIVACY.md"><img src="https://img.shields.io/badge/Privacy-Zero_Tracking-162117?style=for-the-badge&labelColor=0e1510" alt="Zero Tracking"></a>
+  <br>
+  <a href="https://dev.azure.com/vet0298/VetTV-Studios/_build?definitionId=5"><img src="https://dev.azure.com/vet0298/VetTV-Studios/_apis/build/status%2FVetTV-Studios.rumble-clipper?branchName=main" alt="Azure Pipelines Build Status"></a>
 </p>
 
 > **Unofficial tool by [VetTV Studios](https://www.vettvstudios.com/).** Not affiliated with or endorsed by Rumble Inc. Please respect creators' rights and Rumble's Terms of Service when clipping and sharing content.

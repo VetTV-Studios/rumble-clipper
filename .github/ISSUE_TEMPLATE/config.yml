@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Official Product Page (VetTV Studios)
+    url: https://www.vettvstudios.com/rumble-clipper
+    about: Interactive framing demo, feature overview, and install links
+  - name: Chrome Web Store Listing
+    url: https://chromewebstore.google.com/detail/clipper-for-rumble-%E2%80%94-30s/djjlglionakjglaomeghnnkohdblnaee
+    about: Install or review Clipper for Rumble in Chrome
+  - name: Privacy Policy
+    url: https://www.vettvstudios.com/rumble-clipper/privacy
+    about: Zero tracking, zero servers, 100% local Chrome processing

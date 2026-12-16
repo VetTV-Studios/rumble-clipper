@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://chromewebstore.google.com/detail/clipper-for-rumble-%E2%80%94-30s/djjlglionakjglaomeghnnkohdblnaee"><img src="https://img.shields.io/badge/Chrome_Web_Store-Install_Extension-8dc63f?style=for-the-badge&logo=googlechrome&logoColor=091205" alt="Install from Chrome Web Store"></a>
-  <a href="https://vettv-studios.github.io/rumble-clipper/"><img src="https://img.shields.io/badge/Website-Live_Demo-162117?style=for-the-badge&labelColor=0e1510" alt="Live Website"></a>
+  <a href="https://www.vettvstudios.com/rumble-clipper"><img src="https://img.shields.io/badge/Website-vettvstudios.com-162117?style=for-the-badge&labelColor=0e1510" alt="Official Product Page"></a>
   <a href="https://github.com/VetTV-Studios/rumble-clipper/releases/latest"><img src="https://img.shields.io/badge/Release-v1.1.0-162117?style=for-the-badge&labelColor=0e1510" alt="Release v1.1.0"></a>
   <a href="PRIVACY.md"><img src="https://img.shields.io/badge/Privacy-Zero_Tracking-162117?style=for-the-badge&labelColor=0e1510" alt="Zero Tracking"></a>
 </p>
@@ -22,7 +22,8 @@
 ## Install
 
 - **Chrome Web Store (recommended):** [Install Clipper for Rumble](https://chromewebstore.google.com/detail/clipper-for-rumble-%E2%80%94-30s/djjlglionakjglaomeghnnkohdblnaee)
-- **Product website & interactive preview:** [vettv-studios.github.io/rumble-clipper](https://vettv-studios.github.io/rumble-clipper/)
+- **Official product page & interactive preview:** [vettvstudios.com/rumble-clipper](https://www.vettvstudios.com/rumble-clipper) ([Projects catalog](https://www.vettvstudios.com/projects#clipper-for-rumble))
+- **Roadmap:** See [ROADMAP.md](ROADMAP.md)
 - **Unpacked / developer install:** Clone this repo → open `chrome://extensions` → enable **Developer mode** → click **Load unpacked** → select the `rumble-clipper` folder. No build step required.
 
 ---
@@ -70,6 +71,9 @@
 
 ```text
 manifest.json            MV3 manifest (zero remote code, rumble.com host scope only)
+azure-pipelines.yml      Azure Pipelines CI/CD (test, validate, package, tag CWS upload)
+ROADMAP.md               Phased release plan (v1.1.0 -> v1.2.0 -> v2.0.0)
+LICENSE                  MIT License (VetTV Studios)
 _locales/en/             Extension title & store summary strings
 icons/                   16 / 32 / 48 / 128 PNG icons (scripts/make_icons.py)
 src/
@@ -81,8 +85,8 @@ src/
   options/               Settings dashboard (chrome.storage.sync + local storage management)
   offscreen.*            On-demand tabCapture fallback recorder with audio passthrough
   lib/                   util, clipdb (IndexedDB), exporter (canvas + MediaRecorder), share, settings
-docs/                    GitHub Pages landing site, privacy policy, and store/OG promo assets
-scripts/                 validate.js (80+ Web Store checks) · package.ps1 · make_icons.py
+docs/                    GitHub Pages mirror, privacy policy, and store/OG promo assets
+scripts/                 validate.js (81 Web Store checks) · package.js · package.ps1 · make_icons.py
 test/                    logic.test.js (unit tests) · harness.html (browser E2E audio+video probe)
 ```
 
@@ -102,10 +106,10 @@ Browser E2E probe: open `test/harness.html` in Chrome to record a synthetic vide
 
 ## Publishing to the Chrome Web Store
 
-1. Run `npm test`, `npm run validate`, and `npm run package` → produces `dist/rumble-clipper-v1.1.0.zip`.
-2. Upload the zip on the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole).
-3. Copy updated listing copy, v1.1.0 release notes, permission justifications, and reviewer instructions from [STORE.md](STORE.md).
-4. Hosted privacy policy: `https://www.vettvstudios.com/rumble-clipper/privacy` (mirror: `https://vettv-studios.github.io/rumble-clipper/privacy/`).
+1. **Automated via Azure Pipelines (`azure-pipelines.yml`):** Push a tag (`v1.x.x`) matching `manifest.json`. Azure Pipelines runs `npm test`, `npm run validate`, builds `dist/rumble-clipper-v<version>.zip` via `scripts/package.js`, publishes it as a pipeline artifact, and uploads to the Chrome Web Store when CWS API secrets are configured.
+2. **Manual upload:** Run `npm test`, `npm run validate`, and `npm run package` → upload `dist/rumble-clipper-v1.1.0.zip` on the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole).
+3. Copy updated listing copy, release notes, permission justifications, and reviewer instructions from [STORE.md](STORE.md).
+4. Official product page: `https://www.vettvstudios.com/rumble-clipper` · Privacy policy: `https://www.vettvstudios.com/rumble-clipper/privacy`.
 
 ---
 

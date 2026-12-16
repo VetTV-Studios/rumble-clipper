@@ -1,0 +1,156 @@
+# Azure Pipelines CI/CD for Clipper for Rumble (Chrome Extension MV3)
+# Replaces GitHub Actions: validates, tests, packages the Chrome Web Store zip,
+# publishes pipeline artifacts on every commit/PR, and optionally uploads to
+# GitHub Releases + Chrome Web Store when a v*.*.* tag is pushed.
+
+trigger:
+  branches:
+    include:
+      - main
+  tags:
+    include:
+      - v*
+
+pr:
+  branches:
+    include:
+      - main
+
+variables:
+  NODE_VERSION: '20.x'
+  CWS_EXTENSION_ID: 'djjlglionakjglaomeghnnkohdblnaee'
+  # Set to 'true' in Azure Pipelines variable group to auto-publish after upload;
+  # defaults to 'false' so CWS uploads land safely as a draft for review.
+  CWS_AUTO_PUBLISH: 'false'
+
+stages:
+  - stage: BuildAndValidate
+    displayName: 'Test, Validate & Package'
+    jobs:
+      - job: PackageExtension
+        displayName: 'Run checks & build Web Store zip'
+        pool:
+          vmImage: 'ubuntu-latest'
+        steps:
+          - checkout: self
+            clean: true
+
+          - task: NodeTool@0
+            displayName: 'Use Node.js $(NODE_VERSION)'
+            inputs:
+              versionSpec: '$(NODE_VERSION)'
+
+          - script: npm test
+            displayName: 'Run unit tests'
+
+          - script: npm run validate
+            displayName: 'Run Chrome Web Store policy & manifest checks'
+
+          - script: npm run package
+            displayName: 'Package extension zip'
+
+          - script: |
+              set -euo pipefail
+              VERSION=$(node -p "require('./manifest.json').version")
+              ZIP_FILE="dist/rumble-clipper-v${VERSION}.zip"
+              echo "Verifying archive: ${ZIP_FILE}"
+              test -f "${ZIP_FILE}"
+              unzip -l "${ZIP_FILE}"
+              unzip -p "${ZIP_FILE}" manifest.json > /dev/null
+              echo "##vso[task.setvariable variable=EXT_VERSION;isOutput=true]${VERSION}"
+              echo "##vso[task.setvariable variable=ZIP_FILE;isOutput=true]${ZIP_FILE}"
+            name: pkgInfo
+            displayName: 'Verify zip integrity & export metadata'
+
+          - task: CopyFiles@2
+            displayName: 'Stage release artifacts'
+            inputs:
+              SourceFolder: '$(Build.SourcesDirectory)'
+              Contents: |
+                dist/rumble-clipper-v*.zip
+                docs/assets/promo-tile-440x280.png
+                STORE.md
+              TargetFolder: '$(Build.ArtifactStagingDirectory)'
+              flattenFolders: true
+
+          - task: PublishBuildArtifacts@1
+            displayName: 'Publish Chrome Web Store package artifact'
+            inputs:
+              PathtoPublish: '$(Build.ArtifactStagingDirectory)'
+              ArtifactName: 'rumble-clipper-package'
+              publishLocation: 'Container'
+
+  - stage: Release
+    displayName: 'Tag Release (Chrome Web Store)'
+    dependsOn: BuildAndValidate
+    condition: and(succeeded(), startsWith(variables['Build.SourceBranch'], 'refs/tags/v'))
+    variables:
+      EXT_VERSION: $[ stageDependencies.BuildAndValidate.PackageExtension.outputs['pkgInfo.EXT_VERSION'] ]
+    jobs:
+      - job: PublishRelease
+        displayName: 'Verify tag & upload to Chrome Web Store'
+        pool:
+          vmImage: 'ubuntu-latest'
+        steps:
+          - checkout: self
+            clean: true
+
+          - task: DownloadBuildArtifacts@1
+            displayName: 'Download packaged zip artifact'
+            inputs:
+              buildType: 'current'
+              downloadType: 'single'
+              artifactName: 'rumble-clipper-package'
+              downloadPath: '$(System.ArtifactsDirectory)'
+
+          - script: |
+              set -euo pipefail
+              TAG="${BUILD_SOURCEBRANCH#refs/tags/}"
+              EXPECTED="v$(EXT_VERSION)"
+              echo "Git tag: ${TAG} | manifest.json version: ${EXPECTED}"
+              if [ "${TAG}" != "${EXPECTED}" ]; then
+                echo "##vso[task.logissue type=error]Tag ${TAG} does not match manifest.json version ${EXPECTED}"
+                exit 1
+              fi
+            displayName: 'Verify Git tag matches manifest.json version'
+
+          - script: |
+              set -euo pipefail
+              ZIP_PATH="$(System.ArtifactsDirectory)/rumble-clipper-package/rumble-clipper-v$(EXT_VERSION).zip"
+              if [ -z "${CWS_CLIENT_ID:-}" ] || [ -z "${CWS_CLIENT_SECRET:-}" ] || [ -z "${CWS_REFRESH_TOKEN:-}" ]; then
+                echo "Chrome Web Store API secrets not configured yet — skipping CWS upload."
+                echo "Download ${ZIP_PATH} from Pipeline Artifacts to upload manually, or configure CWS_CLIENT_ID / CWS_CLIENT_SECRET / CWS_REFRESH_TOKEN in Azure Pipelines Library."
+                exit 0
+              fi
+
+              echo "Refreshing Chrome Web Store OAuth access token…"
+              ACCESS_TOKEN=$(curl -sS -X POST "https://oauth2.googleapis.com/token" \
+                -d "client_id=${CWS_CLIENT_ID}" \
+                -d "client_secret=${CWS_CLIENT_SECRET}" \
+                -d "refresh_token=${CWS_REFRESH_TOKEN}" \
+                -d "grant_type=refresh_token" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); if (!d.access_token) { console.error(d); process.exit(1); } console.log(d.access_token);")
+
+              echo "Uploading ${ZIP_PATH} to Chrome Web Store item $(CWS_EXTENSION_ID)…"
+              UPLOAD_RESP=$(curl -sS -X PUT \
+                -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+                -H "x-goog-api-version: 2" \
+                -T "${ZIP_PATH}" \
+                "https://www.googleapis.com/upload/chromewebstore/v1.1/items/$(CWS_EXTENSION_ID)")
+              echo "${UPLOAD_RESP}"
+              echo "${UPLOAD_RESP}" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); if (d.uploadState !== 'SUCCESS') { console.error('Upload failed:', d); process.exit(1); }"
+
+              if [ "$(CWS_AUTO_PUBLISH)" = "true" ]; then
+                echo "Publishing uploaded package to Chrome Web Store…"
+                curl -sS -X POST \
+                  -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+                  -H "x-goog-api-version: 2" \
+                  -H "Content-Length: 0" \
+                  "https://www.googleapis.com/chromewebstore/v1.1/items/$(CWS_EXTENSION_ID)/publish"
+              else
+                echo "CWS_AUTO_PUBLISH is false — package uploaded as draft in Developer Console."
+              fi
+            displayName: 'Upload package to Chrome Web Store (when configured)'
+            env:
+              CWS_CLIENT_ID: $(CWS_CLIENT_ID)
+              CWS_CLIENT_SECRET: $(CWS_CLIENT_SECRET)
+              CWS_REFRESH_TOKEN: $(CWS_REFRESH_TOKEN)

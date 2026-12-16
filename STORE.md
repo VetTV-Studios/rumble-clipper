@@ -5,7 +5,7 @@ Everything to paste into the [Developer Dashboard](https://chrome.google.com/web
 - **Live listing:** https://chromewebstore.google.com/detail/clipper-for-rumble-%E2%80%94-30s/djjlglionakjglaomeghnnkohdblnaee
 - **Upload package:** `dist/rumble-clipper-v1.1.0.zip` (generated via `npm run package`)
 - **Promo tile (440×280):** `docs/assets/promo-tile-440x280.png`
-- **Homepage / Showcase:** https://vettv-studios.github.io/rumble-clipper/
+- **Homepage / Showcase:** https://www.vettvstudios.com/rumble-clipper (GitHub Pages mirror: https://vettv-studios.github.io/rumble-clipper/)
 
 ## What's new in v1.1.0 (paste into "What's new" / release notes)
 

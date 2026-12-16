@@ -1,0 +1,53 @@
+name: Bug Report
+description: Report a bug with clipping, playback, audio export, or Rumble player detection
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! Remember: Clipper for Rumble runs 100% locally in Chrome — no video data is ever sent to us, so including the details below helps us reproduce it quickly.
+  - type: input
+    id: version
+    attributes:
+      label: Extension version
+      placeholder: "e.g. 1.1.0"
+    validations:
+      required: true
+  - type: input
+    id: chrome
+    attributes:
+      label: Chrome version & OS
+      placeholder: "e.g. Chrome 131 on Windows 11"
+    validations:
+      required: true
+  - type: dropdown
+    id: video_type
+    attributes:
+      label: Rumble video type
+      options:
+        - Regular video (VOD)
+        - Live stream
+        - Embedded Rumble player
+        - Not on a video page
+    validations:
+      required: true
+  - type: input
+    id: url
+    attributes:
+      label: Rumble video URL (optional)
+      placeholder: "https://rumble.com/..."
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What did you click or press, and what happened instead?
+    validations:
+      required: true
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Quick checks
+      options:
+        - label: Tried refreshing the Rumble tab once
+        - label: Checked whether direct capture or Tab Capture fallback was used

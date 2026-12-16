@@ -7,6 +7,7 @@
     "test": "node test/logic.test.js",
     "validate": "node scripts/validate.js",
     "icons": "python scripts/make_icons.py",
-    "package": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package.ps1"
+    "package": "node scripts/package.js",
+    "package:win": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package.ps1"
   }
 }

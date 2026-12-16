@@ -3,7 +3,7 @@
 **Repository:** [VetTV-Studios/rumble-clipper](https://github.com/VetTV-Studios/rumble-clipper)  
 **Official Product Page (Vercel):** [vettvstudios.com/rumble-clipper](https://www.vettvstudios.com/rumble-clipper)  
 **Projects Catalog:** [vettvstudios.com/projects#clipper-for-rumble](https://www.vettvstudios.com/projects#clipper-for-rumble)  
-**CI/CD:** Azure Pipelines ([`azure-pipelines.yml`](azure-pipelines.yml)) — no GitHub Actions  
+**CI/CD:** Azure Pipelines ([`azure-pipelines.yml`](azure-pipelines.yml)) on [dev.azure.com/vet0298/VetTV-Studios](https://dev.azure.com/vet0298/VetTV-Studios) — no GitHub Actions  
 **Chrome Web Store ID:** `djjlglionakjglaomeghnnkohdblnaee` ([Store Listing](https://chromewebstore.google.com/detail/clipper-for-rumble-%E2%80%94-30s/djjlglionakjglaomeghnnkohdblnaee))
 
 ```mermaid

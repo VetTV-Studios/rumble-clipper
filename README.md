@@ -106,7 +106,7 @@ Browser E2E probe: open `test/harness.html` in Chrome to record a synthetic vide
 
 ## Publishing to the Chrome Web Store
 
-1. **Automated via Azure Pipelines (`azure-pipelines.yml`):** Push a tag (`v1.x.x`) matching `manifest.json`. Azure Pipelines runs `npm test`, `npm run validate`, builds `dist/rumble-clipper-v<version>.zip` via `scripts/package.js`, publishes it as a pipeline artifact, and uploads to the Chrome Web Store when CWS API secrets are configured.
+1. **Automated via Azure Pipelines (`azure-pipelines.yml`):** Managed in [dev.azure.com/vet0298/VetTV-Studios](https://dev.azure.com/vet0298/VetTV-Studios). Push a tag (`v1.x.x`) matching `manifest.json` — Azure Pipelines runs `npm test`, `npm run validate`, builds `dist/rumble-clipper-v<version>.zip` via `scripts/package.js`, publishes it as a pipeline artifact, and uploads to the Chrome Web Store when CWS API secrets are configured.
 2. **Manual upload:** Run `npm test`, `npm run validate`, and `npm run package` → upload `dist/rumble-clipper-v1.1.0.zip` on the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole).
 3. Copy updated listing copy, release notes, permission justifications, and reviewer instructions from [STORE.md](STORE.md).
 4. Official product page: `https://www.vettvstudios.com/rumble-clipper` · Privacy policy: `https://www.vettvstudios.com/rumble-clipper/privacy`.

@@ -1,7 +1,8 @@
 # Azure Pipelines CI/CD for Clipper for Rumble (Chrome Extension MV3)
+# Azure DevOps Project: https://dev.azure.com/vet0298/VetTV-Studios
 # Replaces GitHub Actions: validates, tests, packages the Chrome Web Store zip,
 # publishes pipeline artifacts on every commit/PR, and optionally uploads to
-# GitHub Releases + Chrome Web Store when a v*.*.* tag is pushed.
+# Chrome Web Store when a v*.*.* tag is pushed.
 
 trigger:
   branches:
@@ -17,7 +18,7 @@ pr:
       - main
 
 variables:
-  NODE_VERSION: '20.x'
+  NODE_VERSION: '22.x'
   CWS_EXTENSION_ID: 'djjlglionakjglaomeghnnkohdblnaee'
   # Set to 'true' in Azure Pipelines variable group to auto-publish after upload;
   # defaults to 'false' so CWS uploads land safely as a draft for review.
@@ -117,9 +118,11 @@ stages:
           - script: |
               set -euo pipefail
               ZIP_PATH="$(System.ArtifactsDirectory)/rumble-clipper-package/rumble-clipper-v$(EXT_VERSION).zip"
-              if [ -z "${CWS_CLIENT_ID:-}" ] || [ -z "${CWS_CLIENT_SECRET:-}" ] || [ -z "${CWS_REFRESH_TOKEN:-}" ]; then
-                echo "Chrome Web Store API secrets not configured yet — skipping CWS upload."
-                echo "Download ${ZIP_PATH} from Pipeline Artifacts to upload manually, or configure CWS_CLIENT_ID / CWS_CLIENT_SECRET / CWS_REFRESH_TOKEN in Azure Pipelines Library."
+              if [ -z "${CWS_CLIENT_ID:-}" ] || [ "${CWS_CLIENT_ID}" = '$(CWS_CLIENT_ID)' ] || \
+                 [ -z "${CWS_CLIENT_SECRET:-}" ] || [ "${CWS_CLIENT_SECRET}" = '$(CWS_CLIENT_SECRET)' ] || \
+                 [ -z "${CWS_REFRESH_TOKEN:-}" ] || [ "${CWS_REFRESH_TOKEN}" = '$(CWS_REFRESH_TOKEN)' ]; then
+                echo "##vso[task.logissue type=warning]Chrome Web Store API secrets not configured yet — skipping CWS upload."
+                echo "Download ${ZIP_PATH} from Pipeline Artifacts to upload manually, or configure CWS_CLIENT_ID / CWS_CLIENT_SECRET / CWS_REFRESH_TOKEN in Azure DevOps (https://dev.azure.com/vet0298/VetTV-Studios)."
                 exit 0
               fi
 

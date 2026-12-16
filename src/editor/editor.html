@@ -18,6 +18,7 @@
   </div>
   <div class="topbar-actions">
     <span class="storage" id="storageInfo" title="Local clip storage"></span>
+    <button class="btn btn-ghost btn-sm" id="openShortcuts" title="Keyboard shortcuts (?)">? Shortcuts</button>
     <button class="btn btn-ghost" id="openOptions">⚙ Settings</button>
   </div>
 </header>
@@ -111,10 +112,23 @@
             <select id="layoutSel">
               <option value="fit-blur">Fit with blurred background</option>
               <option value="fill">Fill (crop to fill frame)</option>
+              <option value="split-facecam">Split-screen (facecam top + main)</option>
               <option value="fit-bars">Fit with solid bars</option>
             </select>
           </label>
           <label class="row" id="barColorRow" hidden>Bar colour <input type="color" id="barColor" value="#000000"></label>
+          <div id="facecamRows" hidden>
+            <label class="row">Facecam
+              <select id="camCorner">
+                <option value="top-right">Top right</option>
+                <option value="top-left">Top left</option>
+                <option value="bottom-right">Bottom right</option>
+                <option value="bottom-left">Bottom left</option>
+              </select>
+            </label>
+            <label class="row">Cam crop <input type="range" id="camSize" min="18" max="45" value="30"><span class="val" id="camSizeVal">30%</span></label>
+            <label class="row">Top height <input type="range" id="splitRatio" min="25" max="50" value="36"><span class="val" id="splitRatioVal">36%</span></label>
+          </div>
           <label class="row">Focus ↔ <input type="range" id="focusX" min="0" max="100" value="50"><span class="val" id="focusXVal">Centre</span></label>
           <label class="row">Focus ↕ <input type="range" id="focusY" min="0" max="100" value="50"><span class="val" id="focusYVal">Centre</span></label>
           <label class="row">Zoom <input type="range" id="zoom" min="100" max="250" value="100"><span class="val" id="zoomVal">1.00×</span></label>
@@ -145,7 +159,12 @@
         </fieldset>
 
         <fieldset>
-          <legend>Export</legend>
+          <legend>Audio &amp; Export</legend>
+          <label class="row">Volume <input type="range" id="audioGain" min="50" max="200" step="5" value="100"><span class="val" id="audioGainVal">100%</span></label>
+          <div class="audio-toggles">
+            <label class="row check"><input type="checkbox" id="audioNormalize"> Normalize quiet audio</label>
+            <label class="row check"><input type="checkbox" id="audioFade" checked> Smooth 0.25s edge fades</label>
+          </div>
           <label class="row">File type
             <select id="fileType"><option value="mp4">MP4 (best for socials)</option><option value="webm">WebM</option></select>
           </label>
@@ -210,6 +229,22 @@
 
 <footer class="foot muted small">Clips are created and stored locally on this device — zero uploads, zero tracking. Unofficial tool by VetTV Studios; not affiliated with Rumble Inc.</footer>
 <div class="toast" id="toast" role="status"></div>
+
+<dialog id="shortcutsModal" class="sc-modal">
+  <div class="sc-modal-head">
+    <h2>Keyboard shortcuts</h2>
+    <button type="button" class="btn btn-ghost btn-sm" id="closeShortcuts" aria-label="Close">✕</button>
+  </div>
+  <div class="sc-modal-grid">
+    <div class="sc-row"><kbd>Alt+C</kbd><span>Clip last 30s (on Rumble)</span></div>
+    <div class="sc-row"><kbd>Alt+Shift+R</kbd><span>Record next 30s (on Rumble)</span></div>
+    <div class="sc-row"><kbd>Space</kbd><span>Play / pause preview</span></div>
+    <div class="sc-row"><span class="sc-keys"><kbd>I</kbd> / <kbd>O</kbd></span><span>Set trim in / out at playhead</span></div>
+    <div class="sc-row"><span class="sc-keys"><kbd>←</kbd> / <kbd>→</kbd></span><span>Seek ±1s (hold Shift for ±0.1s)</span></div>
+    <div class="sc-row"><kbd>S</kbd><span>Toggle vertical safe-zone guides</span></div>
+    <div class="sc-row"><kbd>?</kbd><span>Open / close this shortcut reference</span></div>
+  </div>
+</dialog>
 
 <script src="../lib/util.js"></script>
 <script src="../lib/clipdb.js"></script>

@@ -3,13 +3,23 @@
 Everything to paste into the [Developer Dashboard](https://chrome.google.com/webstore/devconsole).
 
 - **Live listing:** https://chromewebstore.google.com/detail/clipper-for-rumble-%E2%80%94-30s/djjlglionakjglaomeghnnkohdblnaee
-- **Upload package:** `dist/rumble-clipper-v1.1.0.zip` (generated via `npm run package`)
+- **Upload package:** `dist/rumble-clipper-v1.2.0.zip` (generated via `npm run package`)
 - **Promo tile (440×280):** `docs/assets/promo-tile-440x280.png`
 - **Homepage / Showcase:** https://www.vettvstudios.com/rumble-clipper (GitHub Pages mirror: https://vettv-studios.github.io/rumble-clipper/)
 
 > **Policy note (Yellow Argon compliance):** The detailed description below avoids lists of third-party social brand names and repetitive keywords so it complies cleanly with Chrome Web Store metadata / keyword-spam policies.
 
-## What's new in v1.1.0 (paste into "What's new" / release notes)
+## What's new in v1.2.0 (paste into "What's new" / release notes)
+
+```
+v1.2.0 — Creator Studio Pack
+• Split-screen Facecam 9:16 layout: crop any corner facecam into the top panel while framing the main video below, with adjustable cam crop and split height.
+• Audio boost, loudness normalization, and smooth 0.25s edge fades: lift quiet stream audio (50%–200%), smooth out dynamic range, and eliminate clicks at clip boundaries.
+• Auto-cleanup retention cap & clip pinning: optionally cap local storage to the last 10, 25, or 50 unpinned clips while starring favorite clips (★) to keep them permanently.
+• Hardened Rumble metadata detection (expanded DOM + JSON-LD fallbacks for titles, channels, and live streams) and a new Keyboard Shortcuts (?) reference modal in Clip Studio.
+```
+
+## What's new in v1.1.0 (previous release)
 
 ```
 v1.1.0 — Clip Studio Overhaul & Reliability Fixes

@@ -107,10 +107,41 @@
     return durations.reduce(function (a, b) { return a + (b || 0); }, 0);
   }
 
+  /**
+   * Compute split-screen dual-crop rectangles (facecam top + main content bottom).
+   * Designed for 9:16 / 4:5 streamer clips where a facecam sits in one corner.
+   */
+  function computeSplitRects(srcW, srcH, dstW, dstH, opts) {
+    opts = opts || {};
+    var corner = opts.camCorner || 'top-right';
+    var camSize = clamp(opts.camSize == null ? 0.30 : Number(opts.camSize), 0.18, 0.50);
+    var splitRatio = clamp(opts.splitRatio == null ? 0.36 : Number(opts.splitRatio), 0.25, 0.50);
+    var topH = Math.max(2, Math.round(dstH * splitRatio / 2) * 2);
+    var botH = Math.max(2, dstH - topH);
+
+    // Aspect-matched facecam crop from the chosen source corner.
+    var topAspect = dstW / topH;
+    var cw = srcW * camSize;
+    var ch = cw / topAspect;
+    if (ch > srcH * 0.55) { ch = srcH * 0.55; cw = ch * topAspect; }
+    if (cw > srcW) { cw = srcW; ch = cw / topAspect; }
+    var cx = /right$/i.test(corner) ? (srcW - cw) : 0;
+    var cy = /^bottom/i.test(corner) ? (srcH - ch) : 0;
+
+    var botMain = computeDrawRects(srcW, srcH, dstW, botH, 'fill', opts.focusX, opts.focusY, opts.zoom).main;
+    botMain.dy = topH;
+
+    return {
+      top: { sx: cx, sy: cy, sw: cw, sh: ch, dx: 0, dy: 0, dw: dstW, dh: topH },
+      bottom: botMain,
+      dividerY: topH
+    };
+  }
+
   var pure = {
     FORMATS: FORMATS, outputSize: outputSize,
-    computeDrawRects: computeDrawRects, locateTime: locateTime,
-    totalDuration: totalDuration
+    computeDrawRects: computeDrawRects, computeSplitRects: computeSplitRects,
+    locateTime: locateTime, totalDuration: totalDuration
   };
   global.RCExportMath = pure;
   if (typeof module !== 'undefined' && module.exports) module.exports = pure;
@@ -188,9 +219,24 @@
     var effH = c && c.sh > 0 ? c.sh : video.videoHeight;
     var ox = c && c.sw > 0 ? c.sx : 0;
     var oy = c && c.sh > 0 ? c.sy : 0;
+    ctx.save();
+    if (opts.layout === 'split-facecam') {
+      var sp = computeSplitRects(effW, effH, size.w, size.h, opts);
+      ctx.drawImage(video, ox + sp.top.sx, oy + sp.top.sy, sp.top.sw, sp.top.sh,
+        sp.top.dx, sp.top.dy, sp.top.dw, sp.top.dh);
+      ctx.drawImage(video, ox + sp.bottom.sx, oy + sp.bottom.sy, sp.bottom.sw, sp.bottom.sh,
+        sp.bottom.dx, sp.bottom.dy, sp.bottom.dw, sp.bottom.dh);
+      var divH = Math.max(2, Math.round(size.h * 0.0025));
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+      ctx.fillRect(0, sp.dividerY - divH, size.w, divH * 2);
+      ctx.fillStyle = 'rgba(141, 198, 63, 0.85)';
+      ctx.fillRect(0, sp.dividerY - Math.floor(divH / 2), size.w, divH);
+      drawOverlays(ctx, size, opts);
+      ctx.restore();
+      return;
+    }
     var rects = computeDrawRects(effW, effH,
       size.w, size.h, opts.layout, opts.focusX, opts.focusY, opts.zoom);
-    ctx.save();
     if (opts.layout === 'fit-blur' && rects.bg) {
       ctx.filter = 'blur(40px) brightness(0.55) saturate(1.2)';
       var b = rects.bg;
@@ -327,35 +373,92 @@
     });
   }
 
+  function buildWebAudioFromElement(video, targetGain, initialGain, normalize) {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return Promise.resolve(null);
+    var ac;
+    try { ac = new AC(); } catch (e) { return Promise.resolve(null); }
+    var resumed = ac.state === 'running'
+      ? Promise.resolve()
+      : Promise.race([
+          ac.resume ? ac.resume().catch(function () { /* noop */ }) : Promise.resolve(),
+          new Promise(function (res) { setTimeout(res, 350); })
+        ]);
+    return resumed.then(function () {
+      if (ac.state !== 'running') {
+        try { ac.close(); } catch (e) { /* noop */ }
+        return null;
+      }
+      try {
+        var sourceNode = ac.createMediaElementSource(video);
+        var tail = sourceNode;
+        if (normalize) {
+          var comp = ac.createDynamicsCompressor();
+          comp.threshold.value = -20;
+          comp.knee.value = 24;
+          comp.ratio.value = 6;
+          comp.attack.value = 0.005;
+          comp.release.value = 0.15;
+          tail.connect(comp);
+          tail = comp;
+        }
+        var gainNode = ac.createGain();
+        gainNode.gain.value = initialGain;
+        tail.connect(gainNode);
+        var dest = ac.createMediaStreamDestination();
+        gainNode.connect(dest);
+        var outTracks = dest.stream.getAudioTracks();
+        if (!outTracks.length) {
+          try { ac.close(); } catch (e) { /* noop */ }
+          return null;
+        }
+        return { tracks: outTracks, rawTracks: [], audioCtx: ac, gainNode: gainNode, targetGain: targetGain };
+      } catch (e) {
+        try { ac.close(); } catch (e2) { /* noop */ }
+        return null;
+      }
+    });
+  }
+
   /**
    * Acquire audio track(s) for the export recording. MUST be called only
    * after media has loaded — captureStream() on an empty element has no
    * audio tracks yet (that ordering shipped silent exports in v1.0.0).
-   * Falls back to WebAudio routing if captureStream exposes no audio.
+   * When gain boost, normalization, or edge fades are enabled, routes the
+   * attached <video> through WebAudio (with safe fallback to captureStream).
    */
-  function acquireAudioTracks(video) {
-    var stream = null;
-    try { stream = video.captureStream ? video.captureStream() : (video.mozCaptureStream ? video.mozCaptureStream() : null); }
-    catch (e) { stream = null; }
-    // Some builds only publish capture tracks once playback starts.
-    var primed = Promise.resolve();
-    try { var p = video.play(); if (p && p.catch) primed = p.catch(function () { /* retried in loop */ }); } catch (e) { /* noop */ }
-    return primed.then(function () { return waitForAudioTracks(stream, 1500); }).then(function (tracks) {
-      try { video.pause(); } catch (e) { /* noop */ }
-      if (tracks.length) return { tracks: tracks, audioCtx: null };
-      try {
-        var AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return { tracks: [], audioCtx: null };
-        var ac = new AC();
-        var sourceNode = ac.createMediaElementSource(video);
-        var dest = ac.createMediaStreamDestination();
-        sourceNode.connect(dest);
-        if (ac.resume) ac.resume().catch(function () { /* noop */ });
-        return { tracks: dest.stream.getAudioTracks(), audioCtx: ac };
-      } catch (e) {
-        return { tracks: [], audioCtx: null };
-      }
-    });
+  function acquireAudioTracks(video, opts) {
+    opts = opts || {};
+    var gainVal = clamp(opts.audioGain == null ? 1 : Number(opts.audioGain), 0.25, 2.5);
+    var wantNorm = !!opts.audioNormalize;
+    var wantFade = !!opts.audioFade;
+    var needsWebAudio = wantNorm || wantFade || Math.abs(gainVal - 1) > 0.01;
+    var initGain = wantFade ? 0.001 : gainVal;
+
+    function captureStreamFallback() {
+      var stream = null;
+      try { stream = video.captureStream ? video.captureStream() : (video.mozCaptureStream ? video.mozCaptureStream() : null); }
+      catch (e) { stream = null; }
+      var primed = Promise.resolve();
+      try { var p = video.play(); if (p && p.catch) primed = p.catch(function () { /* retried in loop */ }); } catch (e) { /* noop */ }
+      return primed.then(function () { return waitForAudioTracks(stream, 1500); }).then(function (tracks) {
+        try { video.pause(); } catch (e) { /* noop */ }
+        if (tracks.length) {
+          return { tracks: tracks, rawTracks: [], audioCtx: null, gainNode: null, targetGain: gainVal };
+        }
+        return buildWebAudioFromElement(video, gainVal, initGain, wantNorm).then(function (wa) {
+          return wa || { tracks: [], rawTracks: [], audioCtx: null, gainNode: null, targetGain: gainVal };
+        });
+      });
+    }
+
+    if (needsWebAudio) {
+      return buildWebAudioFromElement(video, gainVal, initGain, wantNorm).then(function (wa) {
+        if (wa) return wa;
+        return captureStreamFallback();
+      });
+    }
+    return captureStreamFallback();
   }
 
   /**
@@ -377,7 +480,9 @@
 
     var promise = (async function () {
       var video = document.createElement('video');
-      video.playsInline = true; video.preload = 'auto'; video.crossOrigin = 'anonymous';
+      video.playsInline = true; video.preload = 'auto';
+      video.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:2px;height:2px;opacity:0;pointer-events:none';
+      if (document.body) document.body.appendChild(video);
       var canvas = document.createElement('canvas');
       canvas.width = size.w; canvas.height = size.h;
       var ctx = canvas.getContext('2d');
@@ -395,7 +500,9 @@
       var preloaded = await loadSegment(video, blobs[segIndex]);
       var preloadedFor = segIndex;
       await seek(video, segStartOffset);
-      var audio = await acquireAudioTracks(video);
+      var audio = await acquireAudioTracks(video, opts);
+      var fadeSec = opts.audioFade ? Math.min(0.25, (endSec - startSec) * 0.2) : 0;
+      var fadedIn = false, fadedOut = false;
 
       var canvasStream = canvas.captureStream(30);
       var tracks = canvasStream.getVideoTracks().slice().concat(audio.tracks);
@@ -432,10 +539,24 @@
           await seek(video, playFrom);
           video.muted = false; video.volume = 1;
           await video.play().catch(function () { /* editor page gesture chain keeps this allowed */ });
+          if (audio.gainNode && audio.audioCtx && fadeSec > 0 && !fadedIn) {
+            fadedIn = true;
+            var nowIn = audio.audioCtx.currentTime;
+            audio.gainNode.gain.cancelScheduledValues(nowIn);
+            audio.gainNode.gain.setValueAtTime(0.001, nowIn);
+            audio.gainNode.gain.linearRampToValueAtTime(audio.targetGain, nowIn + fadeSec);
+          }
           draw();
           await waitUntil(video, playTo, function () {
+            var g = segGlobalStart + video.currentTime;
+            if (audio.gainNode && audio.audioCtx && fadeSec > 0 && !fadedOut && (endSec - g) <= fadeSec + 0.04) {
+              fadedOut = true;
+              var nowOut = audio.audioCtx.currentTime;
+              audio.gainNode.gain.cancelScheduledValues(nowOut);
+              audio.gainNode.gain.setValueAtTime(audio.gainNode.gain.value, nowOut);
+              audio.gainNode.gain.linearRampToValueAtTime(0.001, nowOut + Math.max(0.04, endSec - g));
+            }
             if (opts.onProgress) {
-              var g = segGlobalStart + video.currentTime;
               opts.onProgress(clamp((g - startSec) / (endSec - startSec), 0, 1));
             }
             return cancelled;
@@ -453,7 +574,9 @@
       // tail of the audio is not dropped before muxing completes.
       await stopped;
       tracks.forEach(function (t) { try { t.stop(); } catch (e) { /* noop */ } });
+      (audio.rawTracks || []).forEach(function (t) { try { t.stop(); } catch (e) { /* noop */ } });
       if (audio.audioCtx) { try { await audio.audioCtx.close(); } catch (e) { /* noop */ } }
+      try { video.pause(); video.removeAttribute('src'); video.load(); if (video.parentNode) video.parentNode.removeChild(video); } catch (e) { /* noop */ }
       if (preloaded) URL.revokeObjectURL(preloaded.url);
       if (cancelled) throw new Error('Export cancelled');
       return new Blob(chunks, { type: recorder.mimeType || mime || 'video/webm' });
@@ -509,7 +632,7 @@
 
   global.RCExporter = {
     FORMATS: FORMATS, outputSize: outputSize, computeDrawRects: computeDrawRects,
-    locateTime: locateTime, totalDuration: totalDuration,
+    computeSplitRects: computeSplitRects, locateTime: locateTime, totalDuration: totalDuration,
     probeSegments: probeSegments, exportClip: exportClip,
     captureThumbnail: captureThumbnail, drawFrame: drawFrame, drawSafeZones: drawSafeZones
   };

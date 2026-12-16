@@ -125,20 +125,27 @@ kbd {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 158px;
+  max-width: 134px;
 }
 .clip-item .m { color: var(--muted); font-size: 11px; }
-.clip-item .del {
+.clip-item .clip-acts {
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.clip-item .pin, .clip-item .del {
   color: var(--muted);
   background: none;
   border: none;
   cursor: pointer;
   font-size: 14px;
-  padding: 4px 6px;
+  padding: 4px 5px;
   border-radius: 6px;
   opacity: 0.65;
 }
+.clip-item .pin:hover { color: #f6c945; background: rgba(246, 201, 69, 0.12); opacity: 1; }
+.clip-item .pin.pinned { color: #f6c945; opacity: 1; }
 .clip-item .del:hover { color: var(--danger); background: rgba(255, 92, 102, 0.12); opacity: 1; }
 
 .shortcuts-box {
@@ -330,7 +337,9 @@ input[type=text], input[type=search], input[type=number], select, textarea {
   transition: border-color 0.15s;
 }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--green); }
-.row select { width: auto; flex: 1; }
+.row select { width: auto; flex: 1; min-width: 0; }
+.audio-toggles { display: grid; gap: 2px; margin: 4px 0 6px; }
+.audio-toggles .row { margin: 3px 0; }
 input[type=color] { width: 44px; height: 30px; border: 1px solid var(--line); border-radius: 8px; background: none; padding: 2px; cursor: pointer; }
 
 .format-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -468,6 +477,27 @@ input[type=color] { width: 44px; height: 30px; border: 1px solid var(--line); bo
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast.error { border-color: var(--danger); }
+
+.sc-modal {
+  background: var(--card);
+  color: var(--txt);
+  border: 1px solid var(--line-hi);
+  border-radius: 16px;
+  padding: 20px 22px;
+  max-width: 440px;
+  width: 92vw;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+}
+.sc-modal::backdrop { background: rgba(4, 7, 5, 0.75); backdrop-filter: blur(4px); }
+.sc-modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.sc-modal-head h2 { margin: 0; }
+.sc-modal-grid { display: grid; gap: 8px; font-size: 13px; color: var(--muted); }
+.sc-modal-grid .sc-row {
+  padding: 7px 10px;
+  background: var(--card2);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
 
 @media (max-width: 980px) {
   .layout { grid-template-columns: 1fr; }

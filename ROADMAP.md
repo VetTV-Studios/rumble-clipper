@@ -52,19 +52,15 @@ Builds and validates without GitHub Actions using Azure Pipelines (`azure-pipeli
 
 ---
 
-## Phase 2 — `v1.2.0`: Creator Studio Pack (Weeks 2–3)
+## Phase 2 — `v1.2.0`: Creator Studio Pack (Implemented on branch `v1.2.0`)
 
-High-value creator features with **zero new permissions** and **zero external runtime dependencies**.
+High-value creator features with **zero new permissions** and **zero external runtime dependencies** — ready to merge to `main` and tag `v1.2.0` once `v1.1.0` publishes on Chrome Web Store.
 
-| Feature | Scope & Files | Why It Matters |
-| --- | --- | --- |
-| **Audio Boost & Smooth Fades** | `src/lib/exporter.js`, `src/editor/*` | Optional WebAudio gain (`0.5×–2.0×`), gentle dynamics compressor for quiet Rumble streams, and `0.25s` fade-in/out to eliminate boundary clicks. |
-| **Split-Screen / Facecam `9:16` Layout** | `src/lib/exporter.js`, `src/editor/*`, `test/logic.test.js` | Dual-crop preset placing a streamer's facecam in the top ~35% and main gameplay/screen in the bottom ~65%. |
-| **Auto-Cleanup Storage Cap & Clip Pinning** | `src/lib/clipdb.js`, `src/lib/settings.js`, `src/options/*`, `src/editor/*` | Configurable max saved clips (`10 / 25 / 50 / Unlimited`) with oldest-clip pruning, plus a **Pin/Star** toggle so favorite clips are protected. |
-| **Rumble Selector Hardening** | `src/content.js` | Expanded fallback selectors for video title, channel author, and live-stream badge so Rumble UI changes don't break attribution or live detection. |
-| **UI Polish** | `src/options/options.css`, `src/editor/*` | Clean custom single-line `<select>` styling on Settings and a keyboard-shortcuts reference modal in Clip Studio. |
-
-**Milestone Exit Gate:** 100% pass on expanded unit tests, `npm run validate`, `test/harness.html` audio+video E2E, and manual VOD + live Rumble QA before tagging `v1.2.0`.
+- [x] **Audio Boost & Smooth Fades** (`src/lib/exporter.js`, `src/editor/*`, `src/options/*`) — WebAudio gain (`50%–200%`), dynamics compressor normalization, and `0.25s` edge fades (E2E verified with `peak 1.01`).
+- [x] **Split-Screen / Facecam `9:16` Layout** (`src/lib/exporter.js`, `src/editor/*`, `test/logic.test.js`) — Dual-crop preset (`top-right / top-left / bottom-right / bottom-left` facecam top + main video bottom).
+- [x] **Auto-Cleanup Storage Cap & Clip Pinning** (`src/lib/clipdb.js`, `src/bridge/bridge.js`, `src/offscreen.js`, `src/options/*`, `src/editor/*`) — Configurable `10 / 25 / 50 / Unlimited` retention cap + `★` Pin toggle to protect favorite clips.
+- [x] **Rumble Selector Hardening** (`src/content.js`) — Expanded DOM + JSON-LD `VideoObject` fallbacks for titles, channels, and live detection.
+- [x] **UI Polish** (`src/editor/*`, `src/options/*`) — `?` Keyboard Shortcuts modal and updated Settings dashboard.
 
 ---
 

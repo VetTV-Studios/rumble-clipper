@@ -66,20 +66,55 @@
     return best;
   }
 
+  function parseJsonLdMeta() {
+    var out = { title: '', channel: '', live: false };
+    var scripts = document.querySelectorAll('script[type="application/ld+json"]');
+    for (var i = 0; i < scripts.length; i++) {
+      try {
+        var data = JSON.parse(scripts[i].textContent || '');
+        var items = Array.isArray(data) ? data : (data && data['@graph'] ? data['@graph'] : [data]);
+        for (var j = 0; j < items.length; j++) {
+          var item = items[j];
+          if (!item || item['@type'] !== 'VideoObject') continue;
+          if (!out.title && item.name) out.title = String(item.name).trim();
+          if (!out.channel && item.author) {
+            out.channel = typeof item.author === 'string'
+              ? item.author.trim()
+              : String((item.author.name || (Array.isArray(item.author) && item.author[0] && item.author[0].name)) || '').trim();
+          }
+          if (item.publication) {
+            var pubs = Array.isArray(item.publication) ? item.publication : [item.publication];
+            if (pubs.some(function (p) { return p && p.isLiveBroadcast; })) out.live = true;
+          }
+        }
+      } catch (e) { /* ignore malformed JSON-LD */ }
+    }
+    return out;
+  }
+
   function pageMeta() {
+    var ld = parseJsonLdMeta();
     var title = '';
-    var og = document.querySelector('meta[property="og:title"]');
+    var og = document.querySelector('meta[property="og:title"], meta[name="twitter:title"]');
     if (og) title = og.getAttribute('content') || '';
     if (!title) {
-      var h1 = document.querySelector('h1');
-      title = h1 ? h1.textContent.trim() : document.title.replace(/\s*[-|]\s*Rumble.*$/i, '').trim();
+      var h1 = document.querySelector('h1.h1, h1[data-testid="video-title"], .media-heading-name, main h1, h1');
+      title = h1 ? h1.textContent.trim() : (ld.title || document.title);
     }
     title = title.replace(/\s*[-|]\s*Rumble\s*$/i, '').trim();
     var channel = '';
-    var ch = document.querySelector('[rel="author"], .media-heading a, a[data-testid="channel-name"], .channel-name, .video-poster a');
+    var ch = document.querySelector(
+      '[rel="author"], .media-by--a, a.media-by--a, .media-heading a, a[data-testid="channel-name"], ' +
+      '.channel-header--title, .channel-name, .video-poster a, [itemprop="author"] [itemprop="name"]'
+    );
     if (ch) channel = ch.textContent.trim();
+    if (!channel && ld.channel) channel = ld.channel;
     if (!channel) {
-      var m = location.pathname.match(/^\/c\/([^/]+)/) || document.title.match(/by\s+(.+?)\s+on Rumble/i);
+      var metaAuthor = document.querySelector('meta[name="author"]');
+      if (metaAuthor) channel = (metaAuthor.getAttribute('content') || '').trim();
+    }
+    if (!channel) {
+      var m = location.pathname.match(/^\/(?:c|user)\/([^/]+)/) || document.title.match(/by\s+(.+?)\s+on Rumble/i);
       if (m) channel = decodeURIComponent(m[1]);
     }
     return { title: title || 'Rumble clip', channel: channel, pageUrl: location.href };
@@ -88,7 +123,8 @@
   function isLive(v) {
     if (!v) return false;
     if (v.duration === Infinity) return true;
-    return !!document.querySelector('.live-badge, [data-live="true"], .rumbles-vote-live');
+    if (document.querySelector('.live-badge, [data-live="true"], .rumbles-vote-live, .video-player-live, .watching-now')) return true;
+    return parseJsonLdMeta().live;
   }
 
   /* ---------------- capture stream ---------------- */

@@ -69,6 +69,17 @@ let v2h = M.computeDrawRects(1080, 1920, 1920, 1080, 'fill', 0.5, 0.5, 1).main;
 near(v2h.sw, 1080, 0.5, 'vertical->horizontal fill keeps width');
 near(v2h.sh, 1080 / (16 / 9), 0.5, 'vertical->horizontal fill crops height');
 
+/* ---- split-screen facecam dual-crop layout ---- */
+let spTR = M.computeSplitRects(1920, 1080, 1080, 1920, { camCorner: 'top-right', camSize: 0.30, splitRatio: 0.36 });
+eq(spTR.top.dh + spTR.bottom.dh, 1920, 'split top + bottom covers full height');
+eq(spTR.bottom.dy, spTR.top.dh, 'split bottom starts right below divider');
+near(spTR.top.sx + spTR.top.sw, 1920, 0.5, 'top-right facecam hugs right edge');
+near(spTR.top.sy, 0, 0.5, 'top-right facecam hugs top edge');
+near(spTR.top.sw / spTR.top.sh, spTR.top.dw / spTR.top.dh, 0.01, 'facecam crop preserves aspect ratio');
+let spBL = M.computeSplitRects(1920, 1080, 1080, 1920, { camCorner: 'bottom-left', camSize: 0.32, splitRatio: 0.40 });
+near(spBL.top.sx, 0, 0.5, 'bottom-left facecam hugs left edge');
+near(spBL.top.sy + spBL.top.sh, 1080, 0.5, 'bottom-left facecam hugs bottom edge');
+
 /* ---- segment timeline mapping (30s out of 5s segments) ---- */
 const durs = [5, 5, 5, 5, 5, 5];
 eq(M.totalDuration(durs), 30, 'six 5s segments = 30s');

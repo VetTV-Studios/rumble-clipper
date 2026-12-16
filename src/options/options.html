@@ -14,7 +14,7 @@
     <div>
       <div class="title-line">
         <h1>Clipper for Rumble — Settings</h1>
-        <span class="ver-badge" id="verBadge">v1.1.0</span>
+        <span class="ver-badge" id="verBadge">v1.2.0</span>
       </div>
       <p class="subtitle">Configure capture length, instant-replay buffer, default export format, and local library.</p>
       <p class="welcome" id="welcome" hidden>Welcome! Head to any Rumble video and look for the <strong>Clip last 30s</strong> bar under the player (or press <kbd>Alt+C</kbd>). Everything runs locally — no account, no uploads.</p>
@@ -73,6 +73,7 @@
           <select id="defaultLayout">
             <option value="fit-blur">Fit with blurred background</option>
             <option value="fill">Fill (crop to fill frame)</option>
+            <option value="split-facecam">Split-screen (facecam top + main)</option>
             <option value="fit-bars">Fit with solid bars</option>
           </select>
         </label>
@@ -106,6 +107,20 @@
         </span>
       </label>
       <label class="switch-row">
+        <input type="checkbox" id="audioNormalize">
+        <span class="switch-text">
+          <strong>Normalize quiet stream audio by default</strong>
+          <span class="hint">Applies gentle dynamics compression during export so quiet dialogue stands out clearly.</span>
+        </span>
+      </label>
+      <label class="switch-row">
+        <input type="checkbox" id="audioFade">
+        <span class="switch-text">
+          <strong>Smooth 0.25s audio fade-in / fade-out</strong>
+          <span class="hint">Prevents abrupt clicks at clip start and end boundaries.</span>
+        </span>
+      </label>
+      <label class="switch-row">
         <input type="checkbox" id="showSafeZones">
         <span class="switch-text">
           <strong>Show TikTok / Shorts / Reels safe-zone guides in preview</strong>
@@ -127,6 +142,17 @@
     <section class="card">
       <h2>Local Clip Library</h2>
       <p class="muted" id="libInfo">Checking local storage…</p>
+      <div class="field-grid" style="margin-top:10px">
+        <label>Auto-cleanup retention cap
+          <select id="maxSavedClips">
+            <option value="0">Unlimited (keep all clips)</option>
+            <option value="10">Keep last 10 unpinned clips</option>
+            <option value="25">Keep last 25 unpinned clips</option>
+            <option value="50">Keep last 50 unpinned clips</option>
+          </select>
+          <span class="hint">Pinned clips (★ in Clip Studio) are never deleted automatically.</span>
+        </label>
+      </div>
       <div class="row">
         <button type="button" class="btn" id="openEditor">Open Clip Studio / library</button>
         <button type="button" class="btn danger" id="wipe">Delete all clips &amp; exports</button>

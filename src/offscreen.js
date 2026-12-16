@@ -82,6 +82,16 @@
           window.RCDB.putClip(clip).then(function () {
             chrome.runtime.sendMessage({ type: 'rc:open-editor', clipId: clip.id });
             chrome.runtime.sendMessage({ type: 'rc:clip-created', clipId: clip.id });
+            try {
+              var area = chrome && chrome.storage && (chrome.storage.sync || chrome.storage.local);
+              if (area && window.RCDB.pruneOldClips) {
+                area.get({ maxSavedClips: 0 }, function (items) {
+                  if (!chrome.runtime.lastError && items && items.maxSavedClips > 0) {
+                    window.RCDB.pruneOldClips(items.maxSavedClips).catch(function () { /* noop */ });
+                  }
+                });
+              }
+            } catch (e) { /* noop */ }
             resolve(clip.id);
           }).catch(reject);
         };

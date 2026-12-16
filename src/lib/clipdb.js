@@ -119,6 +119,23 @@
     });
   }
 
+  /**
+   * Prune oldest unpinned clips (and their exports) when count exceeds maxClips.
+   * Pinned clips (clip.pinned === true) are never deleted automatically.
+   */
+  function pruneOldClips(maxClips) {
+    var cap = Number(maxClips) || 0;
+    if (cap <= 0) return Promise.resolve({ deleted: 0 });
+    return listClips(0).then(function (all) {
+      var unpinned = all.filter(function (c) { return !c.pinned; });
+      if (unpinned.length <= cap) return { deleted: 0 };
+      var toDelete = unpinned.slice(cap);
+      return toDelete.reduce(function (p, c) {
+        return p.then(function () { return deleteClip(c.id); });
+      }, Promise.resolve()).then(function () { return { deleted: toDelete.length }; });
+    });
+  }
+
   /** Total bytes used by stored segments + exports (for the library UI). */
   function storageEstimate() {
     if (navigator.storage && navigator.storage.estimate) {
@@ -132,7 +149,7 @@
   var api = {
     putClip: putClip, getClip: getClip, listClips: listClips, deleteClip: deleteClip,
     putExport: putExport, getExport: getExport, listExportsForClip: listExportsForClip,
-    deleteExport: deleteExport, storageEstimate: storageEstimate
+    deleteExport: deleteExport, pruneOldClips: pruneOldClips, storageEstimate: storageEstimate
   };
   global.RCDB = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

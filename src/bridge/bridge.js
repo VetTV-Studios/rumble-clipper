@@ -25,6 +25,16 @@
     clip.segments = clip.segments.slice(0, 24); // sanity cap (~2 min of buffer)
     window.RCDB.putClip(clip).then(function () {
       reply({ type: 'rc:clip-saved', clipId: clip.id });
+      try {
+        var area = chrome && chrome.storage && (chrome.storage.sync || chrome.storage.local);
+        if (area && window.RCDB.pruneOldClips) {
+          area.get({ maxSavedClips: 0 }, function (items) {
+            if (!chrome.runtime.lastError && items && items.maxSavedClips > 0) {
+              window.RCDB.pruneOldClips(items.maxSavedClips).catch(function () { /* noop */ });
+            }
+          });
+        }
+      } catch (e) { /* noop */ }
     }).catch(function (err) {
       reply({ type: 'rc:clip-error', error: String((err && err.message) || err) });
     });

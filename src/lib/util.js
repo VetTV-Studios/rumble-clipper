@@ -69,14 +69,15 @@
   }
 
   /**
-   * Pick the most resilient MediaRecorder mime type for INTERMEDIATE raw capture
-   * (replay buffer, live forward recording, tabCapture). WebM handles variable
-   * framerate MSE live streams, 1080p60/1440p, and muted/video-only streams far
-   * more reliably than strict H.264 MP4; final export still encodes to MP4.
+   * Pick the most resilient & lowest-CPU MediaRecorder mime type for INTERMEDIATE
+   * raw capture (replay buffer, live forward recording, tabCapture).
+   * Prefers GPU hardware-accelerated H.264 inside WebM (avoids CPU stutter on
+   * live MSE streams while supporting muted/video-only streams), then VP8.
    */
   function pickCaptureMimeType() {
     if (typeof MediaRecorder === 'undefined') return '';
     var candidates = [
+      'video/webm;codecs=h264,opus',
       'video/webm;codecs=vp8,opus',
       'video/webm;codecs=vp9,opus',
       'video/webm',

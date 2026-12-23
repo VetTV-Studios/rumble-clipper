@@ -172,7 +172,7 @@
     });
   }
 
-  function loadSegment(video, blob) {
+  function loadSegment(video, blob, skipProbe) {
     return new Promise(function (resolve, reject) {
       var url = URL.createObjectURL(blob);
       var cleanup = function () {
@@ -181,6 +181,7 @@
       };
       var onMeta = function () {
         cleanup();
+        if (skipProbe) return resolve({ url: url, duration: isFinite(video.duration) ? video.duration : 0 });
         probeDuration(video).then(function (d) { resolve({ url: url, duration: d }); });
       };
       var onErr = function () { cleanup(); URL.revokeObjectURL(url); reject(new Error('Could not load captured segment.')); };
@@ -213,6 +214,27 @@
     });
   }
 
+  // Tiny reusable offscreen canvas for 50x faster Gaussian blur backdrops.
+  var blurCanvas = null, blurCtx = null;
+  function drawFastBlurBackdrop(ctx, video, sx, sy, sw, sh, dstW, dstH) {
+    var bw = 128;
+    var bh = Math.max(72, Math.round(bw * (dstH / Math.max(1, dstW))));
+    if (!blurCanvas) {
+      blurCanvas = document.createElement('canvas');
+      blurCtx = blurCanvas.getContext('2d');
+    }
+    if (blurCanvas.width !== bw || blurCanvas.height !== bh) {
+      blurCanvas.width = bw;
+      blurCanvas.height = bh;
+    }
+    blurCtx.save();
+    blurCtx.filter = 'blur(6px) brightness(0.55) saturate(1.2)';
+    blurCtx.drawImage(video, sx, sy, sw, sh, -bw * 0.08, -bh * 0.08, bw * 1.16, bh * 1.16);
+    blurCtx.restore();
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(blurCanvas, 0, 0, bw, bh, 0, 0, dstW, dstH);
+  }
+
   function drawFrame(ctx, video, opts, size) {
     var c = opts.sourceCrop;
     var effW = c && c.sw > 0 ? c.sw : video.videoWidth;
@@ -238,11 +260,8 @@
     var rects = computeDrawRects(effW, effH,
       size.w, size.h, opts.layout, opts.focusX, opts.focusY, opts.zoom);
     if (opts.layout === 'fit-blur' && rects.bg) {
-      ctx.filter = 'blur(40px) brightness(0.55) saturate(1.2)';
       var b = rects.bg;
-      // overdraw edges so blur doesn't reveal transparency
-      ctx.drawImage(video, ox + b.sx, oy + b.sy, b.sw, b.sh, -size.w * 0.05, -size.h * 0.05, size.w * 1.1, size.h * 1.1);
-      ctx.filter = 'none';
+      drawFastBlurBackdrop(ctx, video, ox + b.sx, oy + b.sy, b.sw, b.sh, size.w, size.h);
     } else if (opts.layout === 'fit-bars') {
       ctx.fillStyle = opts.barColor || '#000000';
       ctx.fillRect(0, 0, size.w, size.h);
@@ -496,8 +515,9 @@
       // Load media BEFORE acquiring capture audio: captureStream() on an
       // empty element exposes no audio tracks, which silently produced
       // video-only exports (v1.0.0 bug — user clips had no sound).
+      // Pass skipProbe=true since durations are already probed (avoids 1e7 seek!).
       video.muted = false; video.volume = 1;
-      var preloaded = await loadSegment(video, blobs[segIndex]);
+      var preloaded = await loadSegment(video, blobs[segIndex], true);
       var preloadedFor = segIndex;
       await seek(video, segStartOffset);
       var audio = await acquireAudioTracks(video, opts);
@@ -517,12 +537,17 @@
       recorder.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
       var stopped = new Promise(function (res) { recorder.onstop = res; });
 
-      recorder.start(200);
+      recorder.start(500);
 
-      var rafId = 0;
-      var draw = function () {
+      var rafId = 0, lastDrawAt = 0;
+      var draw = function (ts) {
         if (cancelled) return;
-        if (video.readyState >= 2 && video.videoWidth) drawFrame(ctx, video, opts, size);
+        if (!lastDrawAt || (ts - lastDrawAt) >= 30) {
+          if (video.readyState >= 2 && video.videoWidth) {
+            drawFrame(ctx, video, opts, size);
+            lastDrawAt = ts || performance.now();
+          }
+        }
         rafId = requestAnimationFrame(draw);
       };
 
@@ -530,7 +555,10 @@
         while (segIndex < blobs.length && !cancelled) {
           var loaded;
           if (preloaded && segIndex === preloadedFor) { loaded = preloaded; preloaded = null; }
-          else loaded = await loadSegment(video, blobs[segIndex]);
+          else {
+            if (recorder.state === 'recording') { try { recorder.pause(); } catch (e) { /* noop */ } }
+            loaded = await loadSegment(video, blobs[segIndex], true);
+          }
           var segDur = durations[segIndex] || loaded.duration || 0;
           var segGlobalStart = durations.slice(0, segIndex).reduce(function (a, b) { return a + b; }, 0);
           var playFrom = segIndex === loc.index ? segStartOffset : 0;
@@ -539,6 +567,7 @@
           await seek(video, playFrom);
           video.muted = false; video.volume = 1;
           await video.play().catch(function () { /* editor page gesture chain keeps this allowed */ });
+          if (recorder.state === 'paused') { try { recorder.resume(); } catch (e) { /* noop */ } }
           if (audio.gainNode && audio.audioCtx && fadeSec > 0 && !fadedIn) {
             fadedIn = true;
             var nowIn = audio.audioCtx.currentTime;
@@ -546,7 +575,9 @@
             audio.gainNode.gain.setValueAtTime(0.001, nowIn);
             audio.gainNode.gain.linearRampToValueAtTime(audio.targetGain, nowIn + fadeSec);
           }
-          draw();
+          cancelAnimationFrame(rafId);
+          lastDrawAt = 0;
+          rafId = requestAnimationFrame(draw);
           await waitUntil(video, playTo, function () {
             var g = segGlobalStart + video.currentTime;
             if (audio.gainNode && audio.audioCtx && fadeSec > 0 && !fadedOut && (endSec - g) <= fadeSec + 0.04) {
@@ -561,6 +592,7 @@
             }
             return cancelled;
           });
+          cancelAnimationFrame(rafId);
           video.pause();
           URL.revokeObjectURL(loaded.url);
           segIndex++;

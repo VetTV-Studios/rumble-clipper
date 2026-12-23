@@ -32,7 +32,7 @@
     var candidates = [mime, 'video/webm', ''].filter(function (v, idx, arr) { return arr.indexOf(v) === idx; });
     for (var i = 0; i < candidates.length; i++) {
       try {
-        var opts = { videoBitsPerSecond: 9000000, audioBitsPerSecond: 192000 };
+        var opts = { videoBitsPerSecond: 4500000, audioBitsPerSecond: 160000 };
         if (candidates[i]) opts.mimeType = candidates[i];
         return new MediaRecorder(stream, opts);
       } catch (e) { /* try next */ }
@@ -120,7 +120,7 @@
         });
       };
 
-      rec.start(250);
+      rec.start(1000);
       current.timer = setTimeout(function () { stop(true); }, (msg.seconds || 30) * 1000 + 150);
       return { mime: rec.mimeType || 'video/webm' };
     });

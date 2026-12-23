@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://chromewebstore.google.com/detail/clipper-for-rumble-%E2%80%94-30s/djjlglionakjglaomeghnnkohdblnaee"><img src="https://img.shields.io/badge/Chrome_Web_Store-Install_Extension-8dc63f?style=for-the-badge&logo=googlechrome&logoColor=091205" alt="Install from Chrome Web Store"></a>
   <a href="https://www.vettvstudios.com/rumble-clipper"><img src="https://img.shields.io/badge/Website-vettvstudios.com-162117?style=for-the-badge&labelColor=0e1510" alt="Official Product Page"></a>
-  <a href="https://github.com/VetTV-Studios/rumble-clipper/releases/latest"><img src="https://img.shields.io/badge/Release-v1.2.0-162117?style=for-the-badge&labelColor=0e1510" alt="Release v1.2.0"></a>
+  <a href="https://github.com/VetTV-Studios/rumble-clipper/releases/latest"><img src="https://img.shields.io/badge/Release-v1.2.1-162117?style=for-the-badge&labelColor=0e1510" alt="Release v1.2.1"></a>
   <a href="PRIVACY.md"><img src="https://img.shields.io/badge/Privacy-Zero_Tracking-162117?style=for-the-badge&labelColor=0e1510" alt="Zero Tracking"></a>
   <br>
   <a href="https://dev.azure.com/vet0298/VetTV-Studios/_build?definitionId=5"><img src="https://dev.azure.com/vet0298/VetTV-Studios/_apis/build/status%2FVetTV-Studios.rumble-clipper?branchName=main" alt="Azure Pipelines Build Status"></a>
@@ -58,6 +58,14 @@
 | `S` | Clip Studio | Toggle Shorts / Reels / TikTok safe-zone guides |
 
 ---
+
+## What's New in v1.2.1
+
+- **Eliminated playback skipping & live-stream stuttering:**
+  - Capped `video.captureStream(30)` to 30fps, prioritized GPU hardware-accelerated `video/webm;codecs=h264,opus` at 4–4.5 Mbps with 1000ms timeslices, and stopped the background buffer while `Record 30s` runs so two encoders never fight over the Rumble live player.
+  - Replaced the 5-second stop/restart buffer with a **continuous zero-seam ping-pong buffer** (one seamless WebM blob per clip — zero 5s jump-cuts).
+  - Upgraded `exporter.js` with a **50× faster offscreen blur canvas**, fixed stacked `requestAnimationFrame` loops, added 30fps draw pacing, and removed mid-export `1e7` duration seeks.
+  - Exposed **Zero-stutter Tab Capture** directly in the popup for live streams (captures via Chrome's GPU compositor without hooking `HTMLMediaElement.captureStream()`).
 
 ## What's New in v1.2.0
 

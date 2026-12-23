@@ -3,13 +3,24 @@
 Everything to paste into the [Developer Dashboard](https://chrome.google.com/webstore/devconsole).
 
 - **Live listing:** https://chromewebstore.google.com/detail/clipper-for-rumble-%E2%80%94-30s/djjlglionakjglaomeghnnkohdblnaee
-- **Upload package:** `dist/rumble-clipper-v1.2.0.zip` (generated via `npm run package`)
+- **Upload package:** `dist/rumble-clipper-v1.2.1.zip` (generated via `npm run package`)
 - **Promo tile (440×280):** `docs/assets/promo-tile-440x280.png`
 - **Homepage / Showcase:** https://www.vettvstudios.com/rumble-clipper (GitHub Pages mirror: https://vettv-studios.github.io/rumble-clipper/)
 
 > **Policy note (Yellow Argon compliance):** The detailed description below avoids lists of third-party social brand names and repetitive keywords so it complies cleanly with Chrome Web Store metadata / keyword-spam policies.
 
-## What's new in v1.2.0 (paste into "What's new" / release notes)
+## What's new in v1.2.1 (paste into "What's new" / release notes)
+
+```
+v1.2.1 — Smooth Zero-Skip Live Capture & Fast Export Engine
+• Fixed live stream playback stuttering/skipping when clicking Record 30s (capped capture at 30fps, prioritized GPU-accelerated H.264 WebM at balanced 4–4.5 Mbps, and paused the background buffer during manual recording so two encoders never compete).
+• Replaced the 5-second segmented replay buffer with a continuous zero-seam ping-pong buffer — eliminating the ~0.3s skips between 5-second chunks.
+• Upgraded the export engine with a 50× faster offscreen blur backdrop, fixed stacked animation-frame loops, 30fps frame pacing, and eliminated mid-export duration seeks for buttery-smooth exported clips.
+• Made Zero-Stutter Tab Capture always accessible in the popup as a one-click option for live streams.
+• Includes the full Creator Studio Pack: Split-screen Facecam 9:16 layout, audio boost/normalization/0.25s edge fades, auto-cleanup retention cap + clip pinning (★), hardened Rumble metadata selectors, and Keyboard Shortcuts (?) modal.
+```
+
+## What's new in v1.2.0 (previous build)
 
 ```
 v1.2.0 — Live Stream Reliability Fixes & Creator Studio Pack

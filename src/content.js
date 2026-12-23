@@ -1,11 +1,18 @@
 /* Clipper for Rumble — content script (runs on rumble.com pages).
  *
  * Three ways to make a clip, all captured locally with audio:
- *   1. "Clip last 30s"  — instant-replay ring buffer (5s WebM segments, pauses when video pauses)
+ *   1. "Clip last 30s"  — continuous ping-pong instant-replay buffer (ZERO 5s seams!)
  *   2. "Replay last 30s"— VOD fallback: seek back, record, restore position
  *   3. "Record next 30s"— forward recording (great for live streams)
  *
- * Captured segments are handed to an extension-origin bridge iframe
+ * How the zero-seam ping-pong buffer works:
+ *   - slotA records continuously (1s WebM chunks inside ONE stream).
+ *   - Once slotA reaches clipLengthSec (e.g. 30s), slotB starts alongside it.
+ *   - Once slotB reaches clipLengthSec, slotA is discarded and slotB becomes slotA.
+ *   - Pausing the video pauses both MediaRecorders natively (no gaps or splits).
+ *   - Clicking "Clip last 30s" finalizes slotA into ONE continuous, skip-free blob!
+ *
+ * Captured clips are handed to an extension-origin bridge iframe
  * (structured-clone Blob transfer) which stores them in IndexedDB,
  * then Clip Studio opens. Nothing is uploaded anywhere.
  */
@@ -15,7 +22,6 @@
   window.__rcClipperLoaded = true;
 
   var U = window.RCUtil;
-  var SEGMENT_MS = 5000;
   var DEFAULTS = {
     clipLengthSec: 30, bufferSec: 45, bufferEnabled: true,
     openEditorAfterClip: true, preferMp4: true
@@ -24,8 +30,9 @@
 
   var state = {
     video: null, stream: null, mime: '',
-    bufferRecorder: null, segments: [], // {blob, at:Date.now, durSec, vTime}
-    bufferTimer: 0, bufferRunning: false, bufferFailures: 0,
+    slotA: null, // primary continuous recorder slot (oldest, up to ~2*clipLengthSec)
+    slotB: null, // overlapping continuous recorder slot (starts once slotA >= clipLengthSec)
+    bufferFailures: 0,
     manual: null, // {recorder, startedAt, seconds, mode, discard, timer, retried}
     tabRec: null, // {startedAt, seconds} when offscreen tabCapture is active
     ui: {}, collapsed: false, posRaf: 0,
@@ -139,7 +146,8 @@
       return state.stream;
     }
     var s = null;
-    try { s = video.captureStream ? video.captureStream() : (video.mozCaptureStream ? video.mozCaptureStream() : null); }
+    // Cap capture at 30fps to cut GPU->CPU readback overhead in half on 60fps live streams.
+    try { s = video.captureStream ? video.captureStream(30) : (video.mozCaptureStream ? video.mozCaptureStream(30) : null); }
     catch (e) { s = null; }
     if (!s || !s.getVideoTracks().some(function (t) { return t.readyState === 'live'; })) {
       state.stream = null;
@@ -166,114 +174,177 @@
     return new MediaRecorder(stream);
   }
 
-  /* ---------------- rolling replay buffer ---------------- */
-  function startBuffer() {
-    if (state.bufferRunning || !settings.bufferEnabled) return;
-    var video = findMainVideo();
-    if (!video || video.paused || video.ended || video.readyState < 2 || !video.videoWidth) return;
-    var stream = getCaptureStream(video);
-    if (!stream) return;
-    state.bufferRunning = true;
-    state.bufferFailures = 0;
-    nextSegment();
+  /* ---------------- continuous ping-pong instant-replay buffer ---------------- */
+  function slotActiveSeconds(slot) {
+    if (!slot) return 0;
+    var pausedExtra = slot.pausedAt ? (Date.now() - slot.pausedAt) : 0;
+    var activeMs = Math.max(0, Date.now() - slot.startedAt - slot.pausedMs - pausedExtra);
+    return activeMs / 1000;
   }
 
-  function nextSegment() {
-    if (!state.bufferRunning) return;
-    var video = state.video;
-    if (!video || video.paused || video.ended || !document.contains(video) || video.readyState < 2) {
-      state.bufferRunning = false;
-      return;
-    }
-    var stream = getCaptureStream(video);
-    if (!stream) { state.bufferRunning = false; return; }
-    var chunks = [];
-    var segStart = Date.now();
-    var hadError = false;
+  function createBufferSlot(stream) {
     var rec;
     try {
-      rec = createRecorder(stream, 8000000, 192000, false);
+      rec = createRecorder(stream, 4000000, 128000, false);
     } catch (e) {
-      state.bufferRunning = false;
-      return;
+      return null;
     }
-    rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+    var slot = {
+      recorder: rec,
+      chunks: [],
+      startedAt: Date.now(),
+      pausedAt: 0,
+      pausedMs: 0,
+      mime: rec.mimeType || 'video/webm',
+      discarded: false,
+      failed: false,
+      stoppedPromise: null,
+      _resolveStop: null
+    };
+    slot.stoppedPromise = new Promise(function (resolve) { slot._resolveStop = resolve; });
+    rec.ondataavailable = function (e) {
+      if (!slot.discarded && e.data && e.data.size) slot.chunks.push(e.data);
+    };
     rec.onerror = function () {
-      hadError = true;
-      state.mime = ''; // drop specific mime so next retry uses browser default
+      slot.failed = true;
+      state.mime = '';
       state.bufferFailures++;
-      if (state.bufferFailures >= 3) {
-        state.bufferRunning = false;
-        state.stream = null;
-      }
+      if (state.slotA === slot) state.slotA = null;
+      if (state.slotB === slot) state.slotB = null;
+      if (slot._resolveStop) slot._resolveStop(null);
     };
     rec.onstop = function () {
-      var elapsed = Math.max(0.2, Math.min(SEGMENT_MS / 1000 + 1, (Date.now() - segStart) / 1000));
-      if (!hadError && chunks.length) {
-        var blob = new Blob(chunks, { type: rec.mimeType || 'video/webm' });
-        if (blob.size > 1000) {
-          state.bufferFailures = 0;
-          state.segments.push({
-            blob: blob, at: Date.now(), durSec: elapsed,
-            vTime: video ? video.currentTime : 0
-          });
-          trimSegments();
-        }
-      }
-      if (state.bufferRunning && video && !video.paused && !video.ended && state.bufferFailures < 3) {
-        nextSegment();
-      } else {
-        state.bufferRunning = false;
-      }
+      var blob = (!slot.discarded && !slot.failed && slot.chunks.length)
+        ? new Blob(slot.chunks, { type: rec.mimeType || slot.mime || 'video/webm' })
+        : null;
+      slot.chunks = [];
+      if (slot._resolveStop) slot._resolveStop(blob);
     };
-    state.bufferRecorder = rec;
-    try { rec.start(250); } catch (e) { state.mime = ''; state.bufferRunning = false; return; }
-    state.bufferTimer = setTimeout(function () {
-      if (rec.state !== 'inactive') { try { rec.stop(); } catch (e) { /* noop */ } }
-    }, SEGMENT_MS);
+    try {
+      rec.start(1000);
+    } catch (e) {
+      state.mime = '';
+      return null;
+    }
+    return slot;
   }
 
-  function trimSegments() {
-    var keepSec = Math.max(settings.bufferSec, settings.clipLengthSec + 10);
-    while (state.segments.length > 1 && bufferedSeconds() - state.segments[0].durSec > keepSec) {
-      state.segments.shift();
+  function discardSlot(slot) {
+    if (!slot) return;
+    slot.discarded = true;
+    slot.chunks = [];
+    if (slot.recorder && slot.recorder.state !== 'inactive') {
+      try { slot.recorder.stop(); } catch (e) { /* noop */ }
     }
-    var maxSegs = Math.ceil(keepSec / (SEGMENT_MS / 1000)) + 4;
-    while (state.segments.length > maxSegs) state.segments.shift();
+  }
+
+  function finalizeSlot(slot) {
+    if (!slot) return Promise.resolve(null);
+    if (slot.recorder && slot.recorder.state !== 'inactive') {
+      try { slot.recorder.stop(); } catch (e) { /* noop */ }
+    }
+    return Promise.race([
+      slot.stoppedPromise,
+      new Promise(function (resolve) {
+        setTimeout(function () {
+          resolve(slot.chunks.length ? new Blob(slot.chunks, { type: slot.mime || 'video/webm' }) : null);
+        }, 1800);
+      })
+    ]);
+  }
+
+  function pauseSlot(slot) {
+    if (!slot || !slot.recorder || slot.recorder.state !== 'recording') return;
+    try {
+      slot.recorder.pause();
+      slot.pausedAt = Date.now();
+    } catch (e) { /* noop */ }
+  }
+
+  function resumeSlot(slot) {
+    if (!slot || !slot.recorder || slot.recorder.state !== 'paused') return;
+    try {
+      slot.recorder.resume();
+      if (slot.pausedAt) { slot.pausedMs += (Date.now() - slot.pausedAt); slot.pausedAt = 0; }
+    } catch (e) { /* noop */ }
+  }
+
+  function startBuffer() {
+    if (!settings.bufferEnabled) return;
+    var video = findMainVideo();
+    if (!video || video.paused || video.ended || video.readyState < 2 || !video.videoWidth) return;
+    if (state.slotA && state.slotA.recorder && state.slotA.recorder.state === 'paused' && video === state.video) {
+      resumeSlot(state.slotA);
+      resumeSlot(state.slotB);
+      return;
+    }
+    if (state.slotA && state.slotA.recorder && state.slotA.recorder.state === 'recording' && video === state.video) {
+      return;
+    }
+    var stream = getCaptureStream(video);
+    if (!stream) return;
+    discardSlot(state.slotA);
+    discardSlot(state.slotB);
+    state.slotA = createBufferSlot(stream);
+    state.slotB = null;
+    if (state.slotA) state.bufferFailures = 0;
+  }
+
+  function pauseBuffer() {
+    pauseSlot(state.slotA);
+    pauseSlot(state.slotB);
   }
 
   function stopBuffer() {
-    state.bufferRunning = false;
-    clearTimeout(state.bufferTimer);
-    if (state.bufferRecorder && state.bufferRecorder.state !== 'inactive') {
-      try { state.bufferRecorder.stop(); } catch (e) { /* noop */ }
+    discardSlot(state.slotA);
+    discardSlot(state.slotB);
+    state.slotA = null;
+    state.slotB = null;
+  }
+
+  function maintainPingPong() {
+    if (!settings.bufferEnabled || state.manual || state.tabRec) return;
+    var video = findMainVideo();
+    if (!video || video.paused || video.ended || video.readyState < 2 || !video.videoWidth) return;
+    if (video !== state.video) {
+      stopBuffer();
+      state.stream = null;
+      state.video = video;
     }
-    state.bufferRecorder = null;
+    var stream = getCaptureStream(video);
+    if (!stream) return;
+
+    if (!state.slotA || state.slotA.failed || (state.slotA.recorder && state.slotA.recorder.state === 'inactive')) {
+      if (state.bufferFailures < 4) state.slotA = createBufferSlot(stream);
+      return;
+    }
+    if (state.slotA.recorder.state === 'paused') {
+      resumeSlot(state.slotA);
+      resumeSlot(state.slotB);
+    }
+
+    var windowSec = Math.max(settings.clipLengthSec + 2, Math.min(settings.bufferSec, settings.clipLengthSec + 15));
+    var aSec = slotActiveSeconds(state.slotA);
+    var bSec = slotActiveSeconds(state.slotB);
+
+    // Start overlapping slotB once slotA has captured one full clip window.
+    if (!state.slotB && aSec >= windowSec) {
+      state.slotB = createBufferSlot(stream);
+    }
+    // Once slotB ALSO holds a full clip window, promote slotB -> slotA and free slotA's RAM!
+    if (state.slotB && bSec >= windowSec) {
+      discardSlot(state.slotA);
+      state.slotA = state.slotB;
+      state.slotB = null;
+    }
   }
 
   function syncBufferWithSettings() {
-    if (settings.bufferEnabled) startBuffer(); else { stopBuffer(); state.segments = []; }
-  }
-
-  /** Flush the in-progress segment so "clip now" includes up to this frame. */
-  function flushBuffer() {
-    return new Promise(function (resolve) {
-      var rec = state.bufferRecorder;
-      if (!state.bufferRunning || !rec || rec.state === 'inactive') return resolve();
-      var settled = false;
-      var finish = function () { if (!settled) { settled = true; resolve(); } };
-      var prevStop = rec.onstop;
-      rec.onstop = function () { if (prevStop) prevStop(); finish(); };
-      clearTimeout(state.bufferTimer);
-      try { rec.stop(); } catch (e) { finish(); }
-      setTimeout(finish, 1200);
-    });
+    if (settings.bufferEnabled) startBuffer(); else stopBuffer();
   }
 
   function bufferedSeconds() {
-    return state.segments.reduce(function (sum, s) {
-      return sum + (s.durSec || (SEGMENT_MS / 1000));
-    }, 0);
+    return Math.max(slotActiveSeconds(state.slotA), slotActiveSeconds(state.slotB));
   }
 
   /* ---------------- clip actions ---------------- */
@@ -282,28 +353,36 @@
     if (!video) return toast('No video found on this page yet. Start playing a video first.', 'error', 5000);
     if (state.manual || state.tabRec) return stopActiveRecording(true);
     if (!captureAvailable(video)) return offerTabCaptureFallback('buffer');
-    var need = settings.clipLengthSec;
-    return flushBuffer().then(function () {
-      var have = bufferedSeconds();
-      if (have < 1.2) {
-        // Not enough buffer yet (just landed / ad just ended):
-        if (!isLive(video) && isFinite(video.duration) && video.currentTime > 3) {
-          return replayClip(video);
-        }
-        // On a live stream, immediately start live forward recording so the user isn't left empty-handed!
-        toast('Replay buffer just started — recording live now! Click “Stop & save” anytime.', null, 5000);
-        if (video.paused) video.play().catch(function () { /* noop */ });
+
+    var have = bufferedSeconds();
+    if (have < 1.2 || !state.slotA) {
+      if (!isLive(video) && isFinite(video.duration) && video.currentTime > 3) {
+        return replayClip(video);
+      }
+      toast('Replay buffer just started — recording live now! Click “Stop & save” anytime.', null, 5000);
+      if (video.paused) video.play().catch(function () { /* noop */ });
+      return beginManualRecord(video, settings.clipLengthSec, 'forward', null, false);
+    }
+
+    // Grab the primary continuous slotA (one seamless blob!) and immediately promote slotB -> slotA.
+    var pickedSlot = state.slotA;
+    var durSec = Math.round(slotActiveSeconds(pickedSlot));
+    state.slotA = state.slotB || null;
+    state.slotB = null;
+
+    toast('Saving seamless ' + durSec + 's clip…');
+    return finalizeSlot(pickedSlot).then(function (blob) {
+      // Restart background buffering right away if needed
+      if (settings.bufferEnabled && !state.slotA && video && !video.paused && !video.ended) {
+        startBuffer();
+      }
+      if (!blob || blob.size < 1000) {
+        if (!isLive(video) && isFinite(video.duration) && video.currentTime > 3) return replayClip(video);
+        toast('Buffer had no video frames yet — recording live now!', null, 4500);
         return beginManualRecord(video, settings.clipLengthSec, 'forward', null, false);
       }
-      var picked = [], acc = 0;
-      for (var i = state.segments.length - 1; i >= 0; i--) {
-        picked.unshift(state.segments[i]);
-        acc += state.segments[i].durSec || (SEGMENT_MS / 1000);
-        if (acc >= need) break;
-      }
       var meta = pageMeta();
-      toast('Saving ' + Math.round(acc) + 's clip…');
-      return saveClip(picked.map(function (s) { return s.blob; }), 'buffer', meta).then(function (clipId) {
+      return saveClip([blob], 'buffer', meta).then(function (clipId) {
         toast(video.muted
           ? 'Clip saved (note: player was muted) — opening Clip Studio…'
           : 'Clip saved — opening Clip Studio…');
@@ -336,13 +415,15 @@
   }
 
   function beginManualRecord(video, seconds, mode, onDone, isRetry) {
+    // Never run background buffer encoders while actively recording — prevents CPU/MSE stutter!
+    stopBuffer();
     var stream = getCaptureStream(video);
     if (!stream) return offerTabCaptureFallback(mode);
     var chunks = [];
     var hadError = false;
     var rec;
     try {
-      rec = createRecorder(stream, 9000000, 192000, !!isRetry);
+      rec = createRecorder(stream, 4500000, 160000, !!isRetry);
     } catch (e) {
       if (!isRetry) return beginManualRecord(video, seconds, mode, onDone, true);
       return offerTabCaptureFallback(mode);
@@ -356,9 +437,11 @@
       var m = state.manual; state.manual = null;
       hideCountdown();
       if (onDone) onDone();
-      if (!m || m.discard) return;
+      if (!m || m.discard) {
+        if (settings.bufferEnabled && video && !video.paused && !video.ended) setTimeout(startBuffer, 600);
+        return;
+      }
       if (hadError || !chunks.length) {
-        // Retry once with browser-default codec before falling back to Tab Capture!
         if (!isRetry && !m.retried) {
           state.mime = '';
           state.stream = null;
@@ -372,13 +455,14 @@
         toast('Clip saved — opening Clip Studio…');
         afterClipSaved(clipId);
       }).catch(reportError);
+      if (settings.bufferEnabled && video && !video.paused && !video.ended) setTimeout(startBuffer, 600);
     };
     state.manual = {
       recorder: rec, startedAt: Date.now(), seconds: seconds,
       mode: mode, discard: false, retried: !!isRetry, timer: 0
     };
     try {
-      rec.start(250);
+      rec.start(1000);
     } catch (e) {
       state.manual = null;
       if (!isRetry) { state.mime = ''; return beginManualRecord(video, seconds, mode, onDone, true); }
@@ -594,14 +678,7 @@
   }
 
   function updateBufferMeter() {
-    // Auto-start or recover buffer if video is actively playing (handles slow HLS/live loads & ad switches).
-    if (settings.bufferEnabled && !state.bufferRunning) {
-      var v = findMainVideo();
-      if (v && !v.paused && !v.ended && v.readyState >= 2 && v.videoWidth > 0) {
-        if (v !== state.video) { state.segments = []; state.stream = null; state.video = v; }
-        startBuffer();
-      }
-    }
+    maintainPingPong();
     if (!state.ui.bufferFill) return;
     var secs = Math.round(bufferedSeconds());
     var pct = Math.min(100, (secs / Math.max(1, settings.clipLengthSec)) * 100);
@@ -612,7 +689,7 @@
     if (state.ui.bufferWrap) {
       state.ui.bufferWrap.classList.toggle('rc-buffer-ready', settings.bufferEnabled && secs >= settings.clipLengthSec);
       state.ui.bufferWrap.title = settings.bufferEnabled
-        ? 'Replay buffer: ~' + secs + 's / ' + settings.clipLengthSec + 's captured'
+        ? 'Seamless replay buffer: ~' + secs + 's / ' + settings.clipLengthSec + 's captured'
         : 'Replay buffer is off (enable it in Settings)';
     }
   }
@@ -690,10 +767,10 @@
   function onVideoChange() {
     var v = findMainVideo();
     if (v && v !== state.video) {
-      stopBuffer(); state.segments = []; state.stream = null; state.video = v;
+      stopBuffer(); state.stream = null; state.video = v;
       state.mime = pickCaptureMime();
       if (!v.paused && !v.ended && v.readyState >= 2) startBuffer();
-    } else if (v && !state.bufferRunning && settings.bufferEnabled && !v.paused && !v.ended && v.readyState >= 2) {
+    } else if (v && settings.bufferEnabled && !v.paused && !v.ended && v.readyState >= 2) {
       startBuffer();
     }
     schedulePosition();
@@ -702,7 +779,7 @@
   var mo = new MutationObserver(function () {
     if (location.href !== state.lastUrl) {
       state.lastUrl = location.href;
-      state.video = null; state.stream = null; state.segments = [];
+      state.video = null; state.stream = null;
       stopBuffer();
       setTimeout(onVideoChange, 400);
     } else if (!state.video || !document.contains(state.video)) {
@@ -729,10 +806,10 @@
       if (e.target && e.target === state.video) { stopBuffer(); state.stream = null; }
     }, true);
     document.addEventListener('pause', function (e) {
-      if (e.target && e.target === state.video) stopBuffer();
+      if (e.target && e.target === state.video) pauseBuffer();
     }, true);
     document.addEventListener('ended', function (e) {
-      if (e.target && e.target === state.video) stopBuffer();
+      if (e.target && e.target === state.video) pauseBuffer();
     }, true);
   }
 

@@ -294,10 +294,6 @@
       if ($('loopSel').checked) seekGlobal(state.trimStart);
       else pausePreview();
     }
-    var segDur = state.durations[state.segIndex] || 0;
-    if (state.playing && segDur && video.currentTime >= segDur - 0.04 && state.segIndex < state.clip.segments.length - 1) {
-      loadSegmentAt(state.segIndex + 1, 0).then(function () { video.play().catch(function () {}); });
-    }
   });
   video.addEventListener('seeked', drawPreviewFrame);
 

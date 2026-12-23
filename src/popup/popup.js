@@ -62,7 +62,13 @@
             : (st.captureAvailable
               ? ('Replay buffer: ~' + st.bufferedSec + 's / ' + settings.clipLengthSec + 's' + (st.recording ? ' · recording…' : ''))
               : 'Direct capture unavailable on this player.'));
-        $('fallbackBox').hidden = !isTabRec && (!st.hasVideo || st.captureAvailable);
+        $('fallbackBox').hidden = !isTabRec && !st.hasVideo;
+        var fbDesc = $('fallbackDesc');
+        if (fbDesc) {
+          fbDesc.innerHTML = st.captureAvailable
+            ? '<strong>Zero-stutter live mode:</strong> Record via Chrome’s GPU compositor (never slows live playback; auto-crops to player).'
+            : '<strong>Direct capture unavailable.</strong> Record the tab instead — Clip Studio crops automatically to the player.';
+        }
         $('clipLast').disabled = !st.hasVideo;
         $('recordNext').disabled = !st.hasVideo;
         $('recordNextLabel').innerHTML = (st.recording || isTabRec)

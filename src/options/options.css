@@ -10,6 +10,7 @@
   --danger: #ff5c66;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   margin: 0;
   background: radial-gradient(ellipse at top right, rgba(141, 198, 63, 0.09), transparent 50%), var(--bg);

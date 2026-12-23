@@ -392,16 +392,18 @@
     });
   }
 
-  function buildWebAudioFromElement(video, targetGain, initialGain, normalize) {
+  function buildWebAudioFromElement(video, targetGain, initialGain, normalize, prebuiltAc) {
     var AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return Promise.resolve(null);
-    var ac;
-    try { ac = new AC(); } catch (e) { return Promise.resolve(null); }
+    if (!AC && !prebuiltAc) return Promise.resolve(null);
+    var ac = prebuiltAc || null;
+    if (!ac) {
+      try { ac = new AC(); } catch (e) { return Promise.resolve(null); }
+    }
     var resumed = ac.state === 'running'
       ? Promise.resolve()
       : Promise.race([
           ac.resume ? ac.resume().catch(function () { /* noop */ }) : Promise.resolve(),
-          new Promise(function (res) { setTimeout(res, 350); })
+          new Promise(function (res) { setTimeout(res, 400); })
         ]);
     return resumed.then(function () {
       if (ac.state !== 'running') {
@@ -453,6 +455,11 @@
     var wantFade = !!opts.audioFade;
     var needsWebAudio = wantNorm || wantFade || Math.abs(gainVal - 1) > 0.01;
     var initGain = wantFade ? 0.001 : gainVal;
+    var prebuiltAc = opts.audioCtx || null;
+
+    function closePrebuilt() {
+      if (prebuiltAc) { try { prebuiltAc.close(); } catch (e) { /* noop */ } prebuiltAc = null; }
+    }
 
     function captureStreamFallback() {
       var stream = null;
@@ -463,16 +470,19 @@
       return primed.then(function () { return waitForAudioTracks(stream, 1500); }).then(function (tracks) {
         try { video.pause(); } catch (e) { /* noop */ }
         if (tracks.length) {
+          closePrebuilt();
           return { tracks: tracks, rawTracks: [], audioCtx: null, gainNode: null, targetGain: gainVal };
         }
-        return buildWebAudioFromElement(video, gainVal, initGain, wantNorm).then(function (wa) {
+        var acToUse = prebuiltAc; prebuiltAc = null;
+        return buildWebAudioFromElement(video, gainVal, initGain, wantNorm, acToUse).then(function (wa) {
           return wa || { tracks: [], rawTracks: [], audioCtx: null, gainNode: null, targetGain: gainVal };
         });
       });
     }
 
     if (needsWebAudio) {
-      return buildWebAudioFromElement(video, gainVal, initGain, wantNorm).then(function (wa) {
+      var acToUse = prebuiltAc; prebuiltAc = null;
+      return buildWebAudioFromElement(video, gainVal, initGain, wantNorm, acToUse).then(function (wa) {
         if (wa) return wa;
         return captureStreamFallback();
       });
@@ -515,11 +525,20 @@
       // Load media BEFORE acquiring capture audio: captureStream() on an
       // empty element exposes no audio tracks, which silently produced
       // video-only exports (v1.0.0 bug — user clips had no sound).
-      // Pass skipProbe=true since durations are already probed (avoids 1e7 seek!).
+      // Run probeDuration on preloaded segment when seeking into an Infinity-duration WebM
+      // (before recorder.start() so it never affects the recorded output!).
+      var reportStatus = function (msg) { if (opts.onStatus) opts.onStatus(msg); };
+      reportStatus('Loading clip…');
       video.muted = false; video.volume = 1;
-      var preloaded = await loadSegment(video, blobs[segIndex], true);
+      var needInitialProbe = segStartOffset > 0.15;
+      var preloaded = await loadSegment(video, blobs[segIndex], !needInitialProbe);
       var preloadedFor = segIndex;
-      await seek(video, segStartOffset);
+      var effectiveStartOffset = segStartOffset <= 0.15 ? 0 : segStartOffset;
+      if (effectiveStartOffset > 0) {
+        reportStatus('Seeking…');
+        await seek(video, effectiveStartOffset);
+      }
+      reportStatus('Preparing audio…');
       var audio = await acquireAudioTracks(video, opts);
       var fadeSec = opts.audioFade ? Math.min(0.25, (endSec - startSec) * 0.2) : 0;
       var fadedIn = false, fadedOut = false;
@@ -548,6 +567,7 @@
       var stopped = new Promise(function (res) { recorder.onstop = res; });
 
       recorder.start(500);
+      reportStatus('Rendering…');
 
       var rafId = 0, lastDrawAt = 0;
       var draw = function (ts) {
@@ -561,22 +581,40 @@
         rafId = requestAnimationFrame(draw);
       };
 
+      var stallError = null;
       try {
-        while (segIndex < blobs.length && !cancelled) {
+        while (segIndex < blobs.length && !cancelled && !recorderError && !stallError) {
           var loaded;
-          if (preloaded && segIndex === preloadedFor) { loaded = preloaded; preloaded = null; }
-          else {
+          var usedPreloaded = false;
+          if (preloaded && segIndex === preloadedFor) {
+            loaded = preloaded; preloaded = null; usedPreloaded = true;
+          } else {
             if (recorder.state === 'recording') { try { recorder.pause(); } catch (e) { /* noop */ } }
             loaded = await loadSegment(video, blobs[segIndex], true);
           }
           var segDur = durations[segIndex] || loaded.duration || 0;
           var segGlobalStart = durations.slice(0, segIndex).reduce(function (a, b) { return a + b; }, 0);
-          var playFrom = segIndex === loc.index ? segStartOffset : 0;
+          var playFrom = segIndex === loc.index ? effectiveStartOffset : 0;
           var playTo = Math.min(segDur, endSec - segGlobalStart);
           if (playTo <= playFrom) { URL.revokeObjectURL(loaded.url); segIndex++; continue; }
-          await seek(video, playFrom);
+          if (!usedPreloaded || Math.abs((video.currentTime || 0) - playFrom) > 0.15) {
+            await seek(video, playFrom);
+          }
           video.muted = false; video.volume = 1;
-          await video.play().catch(function () { /* editor page gesture chain keeps this allowed */ });
+          var playErr = null;
+          try {
+            await video.play();
+          } catch (pe) {
+            playErr = pe;
+            // Retry once after brief tick in case media element was still finishing seek
+            await new Promise(function (r) { setTimeout(r, 120); });
+            try { await video.play(); playErr = null; } catch (pe2) { playErr = pe2; }
+          }
+          if (playErr) {
+            stallError = 'Could not start clip playback for export (' + ((playErr && playErr.message) || 'autoplay blocked') + '). Click Play on the preview once, then try Export again.';
+            URL.revokeObjectURL(loaded.url);
+            break;
+          }
           if (recorder.state === 'paused') { try { recorder.resume(); } catch (e) { /* noop */ } }
           if (audio.gainNode && audio.audioCtx && fadeSec > 0 && !fadedIn) {
             fadedIn = true;
@@ -588,8 +626,28 @@
           cancelAnimationFrame(rafId);
           lastDrawAt = 0;
           rafId = requestAnimationFrame(draw);
+
+          var lastCt = video.currentTime || 0;
+          var lastAdvanceAt = Date.now();
+          var playKickDone = false;
           await waitUntil(video, playTo, function () {
-            var g = segGlobalStart + video.currentTime;
+            if (recorderError) return true;
+            var ct = video.currentTime || 0;
+            if (Math.abs(ct - lastCt) > 0.01) {
+              lastCt = ct;
+              lastAdvanceAt = Date.now();
+            } else {
+              var stuckMs = Date.now() - lastAdvanceAt;
+              if (stuckMs > 1500 && !playKickDone && !video.ended) {
+                playKickDone = true;
+                try { video.play().catch(function () {}); } catch (e) { /* noop */ }
+              }
+              if (stuckMs > 5000) {
+                stallError = 'Playback stalled during export at ' + ct.toFixed(1) + 's. Keep this tab active and try again (or switch File type to WebM).';
+                return true;
+              }
+            }
+            var g = segGlobalStart + ct;
             if (audio.gainNode && audio.audioCtx && fadeSec > 0 && !fadedOut && (endSec - g) <= fadeSec + 0.04) {
               fadedOut = true;
               var nowOut = audio.audioCtx.currentTime;
@@ -610,6 +668,7 @@
         }
       } finally {
         cancelAnimationFrame(rafId);
+        reportStatus('Finalizing…');
         if (recorder.state !== 'inactive') recorder.stop();
       }
       // Stop source tracks only after the recorder has finalized, so the
@@ -621,6 +680,7 @@
       try { video.pause(); video.removeAttribute('src'); video.load(); if (video.parentNode) video.parentNode.removeChild(video); } catch (e) { /* noop */ }
       if (preloaded) URL.revokeObjectURL(preloaded.url);
       if (cancelled) throw new Error('Export cancelled');
+      if (stallError) throw new Error(stallError);
       var outBlob = new Blob(chunks, { type: recorder.mimeType || mime || 'video/webm' });
       if (recorderError && outBlob.size < 2000) {
         throw new Error('Encoder error (' + recorderError + '). Try switching File type to WebM.');

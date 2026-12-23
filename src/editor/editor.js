@@ -404,14 +404,26 @@
     opts.startSec = state.trimStart; opts.endSec = state.trimEnd;
     opts.preferMp4 = $('fileType').value === 'mp4';
     opts.videoBitsPerSecond = SET.QUALITY_BPS[$('quality').value] || SET.QUALITY_BPS.high;
+    // Create & unlock AudioContext synchronously inside this click gesture
+    // so Chrome never blocks WebAudio after async segment loading.
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC && (opts.audioNormalize || opts.audioFade || Math.abs((opts.audioGain || 1) - 1) > 0.01)) {
+        var gestureAc = new AC();
+        if (gestureAc.resume) gestureAc.resume().catch(function () {});
+        opts.audioCtx = gestureAc;
+      }
+    } catch (e) { /* fallback in exporter */ }
+    opts.onStatus = function (s) {
+      $('exportPct').textContent = s;
+    };
     opts.onProgress = function (p) {
       $('exportBarFill').style.width = Math.round(p * 100) + '%';
       $('exportPct').textContent = Math.round(p * 100) + '%';
     };
     $('exportBtn').disabled = true;
     $('exportProgress').hidden = false;
-    $('exportBarFill').style.width = '0%'; $('exportPct').textContent = '0%';
-    opts.onProgress(0);
+    $('exportBarFill').style.width = '0%'; $('exportPct').textContent = 'Starting…';
 
     var handle = EX.exportClip(state.clip.segments, state.probed, opts);
     state.exportHandle = handle;

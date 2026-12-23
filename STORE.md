@@ -3,13 +3,22 @@
 Everything to paste into the [Developer Dashboard](https://chrome.google.com/webstore/devconsole).
 
 - **Live listing:** https://chromewebstore.google.com/detail/clipper-for-rumble-%E2%80%94-30s/djjlglionakjglaomeghnnkohdblnaee
-- **Upload package:** `dist/rumble-clipper-v1.2.2.zip` (generated via `npm run package`)
+- **Upload package:** `dist/rumble-clipper-v1.2.3.zip` (generated via `npm run package`)
 - **Promo tile (440×280):** `docs/assets/promo-tile-440x280.png`
 - **Homepage / Showcase:** https://www.vettvstudios.com/rumble-clipper (GitHub Pages mirror: https://vettv-studios.github.io/rumble-clipper/)
 
 > **Policy note (Yellow Argon compliance):** The detailed description below avoids lists of third-party social brand names and repetitive keywords so it complies cleanly with Chrome Web Store metadata / keyword-spam policies.
 
-## What's new in v1.2.2 (paste into "What's new" / release notes)
+## What's new in v1.2.3 (paste into "What's new" / release notes)
+
+```
+v1.2.3 — Bulletproof MP4 Export, Live Progress Stages & UI Polish
+• Fixed exports stalling at 0% on 30s clips starting near 0.1s (eliminated redundant unprobed seeks, unlocked WebAudio synchronously inside the Export click gesture, added live export stage indicators, real playback error handling, and a 5-second stall watchdog).
+• Fixed Clip Studio layout bug where hidden Framing controls stayed visible and clipped text on narrower viewports.
+• Includes all v1.2.x upgrades: working native Windows Chrome MP4 exports, zero-stutter 30fps GPU H.264 live capture, zero-seam continuous replay buffer, Split-screen Facecam 9:16 layout, audio boost/normalization/fades, auto-cleanup retention cap + clip pinning (★), clean Rumble channel names, and Keyboard Shortcuts (?) modal.
+```
+
+## What's new in v1.2.2 (previous build)
 
 ```
 v1.2.2 — Fixed MP4 0 B Export Bug, Zero-Skip Live Capture & Creator Studio Pack

@@ -13,6 +13,7 @@
   --radius: 14px;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   margin: 0;
   background: radial-gradient(ellipse at top right, rgba(141, 198, 63, 0.08), transparent 45%), var(--bg);
@@ -300,7 +301,7 @@ input[type=range] { accent-color: var(--green); width: 100%; cursor: pointer; }
 
 .controls-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(265px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
   gap: 14px;
   margin-top: 16px;
 }
@@ -309,6 +310,7 @@ fieldset {
   border-radius: 13px;
   padding: 13px 15px;
   margin: 0;
+  min-width: 0;
   background: var(--card2);
 }
 legend {
@@ -319,7 +321,8 @@ legend {
   color: var(--green2);
   padding: 0 7px;
 }
-.row { display: flex; align-items: center; gap: 10px; margin: 9px 0; font-size: 13px; }
+.row { display: flex; align-items: center; gap: 10px; margin: 9px 0; font-size: 13px; min-width: 0; }
+.row input[type=range] { flex: 1; min-width: 60px; width: auto; }
 .row.col { flex-direction: column; align-items: stretch; gap: 4px; }
 .row .val { min-width: 50px; color: var(--muted); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
 .row.check { color: var(--txt); cursor: pointer; }

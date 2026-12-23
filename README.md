@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://chromewebstore.google.com/detail/clipper-for-rumble-%E2%80%94-30s/djjlglionakjglaomeghnnkohdblnaee"><img src="https://img.shields.io/badge/Chrome_Web_Store-Install_Extension-8dc63f?style=for-the-badge&logo=googlechrome&logoColor=091205" alt="Install from Chrome Web Store"></a>
   <a href="https://www.vettvstudios.com/rumble-clipper"><img src="https://img.shields.io/badge/Website-vettvstudios.com-162117?style=for-the-badge&labelColor=0e1510" alt="Official Product Page"></a>
-  <a href="https://github.com/VetTV-Studios/rumble-clipper/releases/latest"><img src="https://img.shields.io/badge/Release-v1.2.2-162117?style=for-the-badge&labelColor=0e1510" alt="Release v1.2.2"></a>
+  <a href="https://github.com/VetTV-Studios/rumble-clipper/releases/latest"><img src="https://img.shields.io/badge/Release-v1.2.3-162117?style=for-the-badge&labelColor=0e1510" alt="Release v1.2.3"></a>
   <a href="PRIVACY.md"><img src="https://img.shields.io/badge/Privacy-Zero_Tracking-162117?style=for-the-badge&labelColor=0e1510" alt="Zero Tracking"></a>
   <br>
   <a href="https://dev.azure.com/vet0298/VetTV-Studios/_build?definitionId=5"><img src="https://dev.azure.com/vet0298/VetTV-Studios/_apis/build/status%2FVetTV-Studios.rumble-clipper?branchName=main" alt="Azure Pipelines Build Status"></a>
@@ -58,6 +58,11 @@
 | `S` | Clip Studio | Toggle Shorts / Reels / TikTok safe-zone guides |
 
 ---
+
+## What's New in v1.2.3
+
+- **Fixed `0%` export stalls:** Unlocked `AudioContext` synchronously inside the Export click gesture, skipped unnecessary tiny seeks (`<= 0.15s`) and duplicate seeks, added live export stage readouts (`Loading clip…` → `Preparing audio…` → `Rendering…` → `Finalizing…`), surfaced real `video.play()` errors instead of swallowing them, and added a 5-second stall watchdog.
+- **Fixed Clip Studio `[hidden]` CSS & Framing card layout:** Added `[hidden] { display: none !important }` and `min-width: 0` on controls so `Bar colour` hides cleanly in `Fit Blur` mode and slider labels / `Reset framing` never clip.
 
 ## What's New in v1.2.2
 

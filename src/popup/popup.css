@@ -10,6 +10,7 @@
   --danger: #ff5c66;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   width: 372px;
   margin: 0;

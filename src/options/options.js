@@ -3,9 +3,9 @@
   'use strict';
   var U = window.RCUtil, DB = window.RCDB, SET = window.RCSettings;
   var $ = function (id) { return document.getElementById(id); };
-  var FIELDS = ['clipLengthSec', 'bufferSec', 'defaultFormat', 'defaultLayout', 'captionStyle', 'quality', 'filenameTemplate', 'hashtags'];
-  var CHECKS = ['bufferEnabled', 'openEditorAfterClip', 'preferMp4', 'addAttribution', 'showSafeZones'];
-  var NUMBERS = { clipLengthSec: 1, bufferSec: 1 };
+  var FIELDS = ['clipLengthSec', 'bufferSec', 'defaultFormat', 'defaultLayout', 'captionStyle', 'quality', 'filenameTemplate', 'hashtags', 'maxSavedClips'];
+  var CHECKS = ['bufferEnabled', 'openEditorAfterClip', 'preferMp4', 'addAttribution', 'audioNormalize', 'audioFade', 'showSafeZones'];
+  var NUMBERS = { clipLengthSec: 1, bufferSec: 1, maxSavedClips: 1 };
 
   if (new URLSearchParams(location.search).get('welcome') === '1') $('welcome').hidden = false;
   try {
@@ -44,9 +44,15 @@
 
   $('form').addEventListener('submit', function (e) {
     e.preventDefault();
-    SET.save(read()).then(function () {
-      flashSaved('Saved ✓');
+    var data = read();
+    SET.save(data).then(function () {
+      return data.maxSavedClips > 0 && DB.pruneOldClips
+        ? DB.pruneOldClips(data.maxSavedClips)
+        : { deleted: 0 };
+    }).then(function (pruned) {
+      flashSaved(pruned && pruned.deleted ? ('Saved ✓ (cleaned ' + pruned.deleted + ' old clip' + (pruned.deleted === 1 ? '' : 's') + ')') : 'Saved ✓');
       SET.load().then(fill);
+      refreshLib();
     });
   });
   $('resetDefaults').addEventListener('click', function () {

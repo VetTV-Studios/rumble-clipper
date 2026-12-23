@@ -4,6 +4,8 @@
  * No network calls are made from here. */
 
 var EDITOR_PATH = 'src/editor/editor.html';
+var activeTabCapture = null; // { tabId, startedAt, seconds }
+var tabCaptureStarting = false;
 
 function isRumbleTab(tab) {
   try {
@@ -12,11 +14,16 @@ function isRumbleTab(tab) {
   } catch (e) { return false; }
 }
 
+function sendToTab(tabId, message) {
+  if (!tabId) return Promise.resolve(null);
+  return chrome.tabs.sendMessage(tabId, message).catch(function () { return null; });
+}
+
 function sendToActiveRumbleTab(message) {
   return chrome.tabs.query({ active: true, currentWindow: true }).then(function (tabs) {
     var tab = tabs[0];
     if (!tab || !isRumbleTab(tab)) return null;
-    return chrome.tabs.sendMessage(tab.id, message).catch(function () { return null; });
+    return sendToTab(tab.id, message);
   });
 }
 
@@ -25,11 +32,11 @@ function openEditor(clipId) {
   return chrome.tabs.create({ url: url, active: true });
 }
 
-function setBadge(text, color) {
+function setBadge(text, color, persist) {
   try {
     chrome.action.setBadgeText({ text: text || '' });
     if (color) chrome.action.setBadgeBackgroundColor({ color: color });
-    if (text) setTimeout(function () { chrome.action.setBadgeText({ text: '' }); }, 4000);
+    if (text && !persist) setTimeout(function () { chrome.action.setBadgeText({ text: '' }); }, 4000);
   } catch (e) { /* noop */ }
 }
 
@@ -59,13 +66,38 @@ chrome.contextMenus.onClicked.addListener(function (info, tab) {
   if (info.menuItemId === 'rc-open-library') return void openEditor(null);
   if (!tab || !isRumbleTab(tab)) return;
   var type = info.menuItemId === 'rc-clip-last' ? 'rc:clip-last' : 'rc:record-next';
-  chrome.tabs.sendMessage(tab.id, { type: type }).catch(function () { /* content script not ready */ });
+  sendToTab(tab.id, { type: type });
 });
 
 chrome.commands.onCommand.addListener(function (command) {
   if (command === 'clip-last-30') sendToActiveRumbleTab({ type: 'rc:clip-last' });
   else if (command === 'record-next-30') sendToActiveRumbleTab({ type: 'rc:record-next' });
 });
+
+/* ---------------- resume pending tabCapture after permission grant ----------------
+ * In Chrome, calling chrome.permissions.request() from the popup opens a
+ * permission prompt that immediately closes the popup — killing popup.js
+ * before its callback runs. Watching permissions.onAdded here resumes the
+ * user's requested tab recording seamlessly as soon as they click Allow.
+ */
+if (chrome.permissions && chrome.permissions.onAdded) {
+  chrome.permissions.onAdded.addListener(function (perms) {
+    if (!perms || !perms.permissions || perms.permissions.indexOf('tabCapture') === -1) return;
+    chrome.storage.local.get('rcPendingTabCapture', function (items) {
+      var pending = items && items.rcPendingTabCapture;
+      chrome.storage.local.remove('rcPendingTabCapture');
+      if (!pending || (Date.now() - (pending.at || 0)) > 90000) return;
+      startTabCapture(pending).catch(function (err) {
+        if (pending.tabId) {
+          sendToTab(pending.tabId, {
+            type: 'rc:tab-recording-state', active: false,
+            error: 'Tab capture failed: ' + String((err && err.message) || err)
+          });
+        }
+      });
+    });
+  });
+}
 
 /* ---------------- messages ---------------- */
 chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
@@ -85,6 +117,10 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
     sendResponse({ ok: true });
     return;
   }
+  if (msg.type === 'rc:tab-capture-status') {
+    sendResponse({ ok: true, recording: !!activeTabCapture, state: activeTabCapture });
+    return;
+  }
   if (msg.type === 'rc:start-tab-capture') {
     startTabCapture(msg).then(
       function (r) { sendResponse({ ok: true, result: r }); },
@@ -93,14 +129,27 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
     return true;
   }
   if (msg.type === 'rc:stop-tab-capture') {
-    stopTabCapture().then(
+    stopTabCapture(msg.save !== false).then(
       function () { sendResponse({ ok: true }); },
       function (e) { sendResponse({ ok: false, error: String((e && e.message) || e) }); }
     );
     return true;
   }
+  if (msg.type === 'rc:offscreen-ended') {
+    var tabId = activeTabCapture ? activeTabCapture.tabId : msg.tabId;
+    activeTabCapture = null;
+    if (msg.error) setBadge('!', '#d93025');
+    else setBadge('', null);
+    if (tabId) {
+      sendToTab(tabId, {
+        type: 'rc:tab-recording-state', active: false,
+        error: msg.error || '', saved: !!msg.clipId
+      });
+    }
+    sendResponse({ ok: true });
+    return;
+  }
   if (msg.type === 'rc:download-export') {
-    // Editor passes a blob: URL it minted, or asks us to download by export id.
     if (msg.url && msg.filename) {
       chrome.downloads.download({ url: msg.url, filename: msg.filename, saveAs: !!msg.saveAs })
         .then(function (id) { sendResponse({ ok: true, downloadId: id }); })
@@ -116,8 +165,6 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
  * Used only when the player's media is not origin-clean and
  * video.captureStream() is unavailable. Records the whole tab;
  * the editor crops to the video's rectangle during export.
- * Requires the optional "tabCapture" permission (requested from the
- * popup with a user gesture) and the "offscreen" permission.
  */
 var offscreenCreating = null;
 
@@ -140,25 +187,50 @@ function ensureOffscreen() {
   return offscreenCreating;
 }
 
-function startTabCapture(opts) {
+function resolveTargetTab(opts) {
+  if (opts && opts.tabId) {
+    return chrome.tabs.get(opts.tabId).catch(function () { return null; });
+  }
   return chrome.tabs.query({ active: true, currentWindow: true }).then(function (tabs) {
-    var tab = tabs[0];
+    return tabs[0] || null;
+  });
+}
+
+function startTabCapture(opts) {
+  opts = opts || {};
+  if (activeTabCapture || tabCaptureStarting) {
+    return Promise.resolve({ ok: true, started: true, alreadyRunning: true });
+  }
+  tabCaptureStarting = true;
+  return resolveTargetTab(opts).then(function (tab) {
     if (!tab || !isRumbleTab(tab)) throw new Error('Open a Rumble video tab first.');
+    var seconds = opts.seconds || 30;
     return ensureOffscreen().then(function () {
       return chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
     }).then(function (streamId) {
       return chrome.runtime.sendMessage({
         target: 'rc-offscreen', type: 'rc:offscreen-start',
+        tabId: tab.id,
         streamId: streamId,
-        seconds: opts.seconds || 30,
+        seconds: seconds,
         rect: opts.rect || null,
         meta: opts.meta || { title: tab.title || 'Rumble clip', channel: '', pageUrl: tab.url || '' }
       });
+    }).then(function (resp) {
+      if (!resp || !resp.ok) throw new Error((resp && resp.error) || 'Could not start tab capture.');
+      tabCaptureStarting = false;
+      activeTabCapture = { tabId: tab.id, startedAt: Date.now(), seconds: seconds };
+      setBadge('REC', '#d93025', true);
+      sendToTab(tab.id, { type: 'rc:tab-recording-state', active: true, seconds: seconds });
+      return resp;
     });
+  }).catch(function (e) {
+    tabCaptureStarting = false;
+    throw e;
   });
 }
 
-function stopTabCapture() {
-  return chrome.runtime.sendMessage({ target: 'rc-offscreen', type: 'rc:offscreen-stop' })
-    .catch(function () { /* offscreen document may not exist */ });
+function stopTabCapture(save) {
+  return chrome.runtime.sendMessage({ target: 'rc-offscreen', type: 'rc:offscreen-stop', save: save !== false })
+    .catch(function () { activeTabCapture = null; setBadge('', null); });
 }

@@ -55,7 +55,12 @@
         : '<p class="muted pad">No clips yet.<br>Open any Rumble video and click “Clip last 30s”.</p>';
       return;
     }
-    filtered.forEach(function (c) {
+    var sorted = filtered.slice().sort(function (a, b) {
+      var pa = a.pinned ? 1 : 0, pb = b.pinned ? 1 : 0;
+      if (pa !== pb) return pb - pa;
+      return b.createdAt - a.createdAt;
+    });
+    sorted.forEach(function (c) {
       var item = document.createElement('div');
       item.className = 'clip-item' + (c.id === activeId ? ' active' : '');
       var img = document.createElement('img'); img.alt = '';
@@ -68,9 +73,24 @@
       var when = new Date(c.createdAt);
       mid.innerHTML = '<span class="t"></span><span class="m"></span>';
       mid.querySelector('.t').textContent = c.title || 'Rumble clip';
-      mid.querySelector('.m').textContent = modeLabel(c.mode) + ' · ' +
+      mid.querySelector('.m').textContent = (c.pinned ? 'Pinned · ' : '') + modeLabel(c.mode) + ' · ' +
         when.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ' +
         when.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+      var acts = document.createElement('span');
+      acts.className = 'clip-acts';
+      var pin = document.createElement('button');
+      pin.className = 'pin' + (c.pinned ? ' pinned' : '');
+      pin.textContent = c.pinned ? '★' : '☆';
+      pin.title = c.pinned ? 'Unpin clip' : 'Pin clip (protects from auto-cleanup)';
+      pin.addEventListener('click', function (e) {
+        e.stopPropagation();
+        c.pinned = !c.pinned;
+        if (state.clip && state.clip.id === c.id) state.clip.pinned = c.pinned;
+        DB.putClip(c).then(function () {
+          refreshLibrary(state.clip ? state.clip.id : null);
+          toast(c.pinned ? 'Clip pinned (protected from auto-cleanup).' : 'Clip unpinned.');
+        });
+      });
       var del = document.createElement('button');
       del.className = 'del'; del.textContent = '🗑'; del.title = 'Delete clip and its exports';
       del.addEventListener('click', function (e) {
@@ -82,7 +102,8 @@
           refreshStorage();
         });
       });
-      item.appendChild(img); item.appendChild(mid); item.appendChild(del);
+      acts.appendChild(pin); acts.appendChild(del);
+      item.appendChild(img); item.appendChild(mid); item.appendChild(acts);
       item.addEventListener('click', function () { openClip(c.id); });
       list.appendChild(item);
     });
@@ -302,6 +323,9 @@
     return {
       format: state.format,
       layout: $('layoutSel').value,
+      camCorner: $('camCorner').value,
+      camSize: Number($('camSize').value) / 100,
+      splitRatio: Number($('splitRatio').value) / 100,
       focusX: Number($('focusX').value) / 100,
       focusY: Number($('focusY').value) / 100,
       zoom: Number($('zoom').value) / 100,
@@ -310,6 +334,9 @@
       captionStyle: $('captionStyle').value,
       captionPosition: $('captionPos').value,
       attribution: $('attributionOn').checked ? $('attributionText').value.trim() : '',
+      audioGain: Number($('audioGain').value) / 100,
+      audioNormalize: $('audioNormalize').checked,
+      audioFade: $('audioFade').checked,
       sourceCrop: state.sourceCrop
     };
   }
@@ -511,8 +538,17 @@
   function applySettingsToControls() {
     setFormat(state.settings.defaultFormat || '9x16', false);
     $('layoutSel').value = state.settings.defaultLayout || 'fit-blur';
+    $('camCorner').value = state.settings.camCorner || 'top-right';
+    $('camSize').value = Math.round((state.settings.camSize || 0.30) * 100);
+    $('camSizeVal').textContent = $('camSize').value + '%';
+    $('splitRatio').value = Math.round((state.settings.splitRatio || 0.36) * 100);
+    $('splitRatioVal').textContent = $('splitRatio').value + '%';
     $('captionStyle').value = state.settings.captionStyle || 'pill';
     $('safeZoneToggle').checked = !!state.settings.showSafeZones;
+    $('audioGain').value = Math.round((state.settings.audioGain != null ? state.settings.audioGain : 1) * 100);
+    $('audioGainVal').textContent = $('audioGain').value + '%';
+    $('audioNormalize').checked = !!state.settings.audioNormalize;
+    $('audioFade').checked = state.settings.audioFade !== false;
     $('fileType').value = state.settings.preferMp4 ? 'mp4' : 'webm';
     $('quality').value = state.settings.quality || 'high';
     onLayoutChange();
@@ -529,7 +565,9 @@
   }
 
   function onLayoutChange() {
-    $('barColorRow').hidden = $('layoutSel').value !== 'fit-bars';
+    var lay = $('layoutSel').value;
+    $('barColorRow').hidden = lay !== 'fit-bars';
+    $('facecamRows').hidden = lay !== 'split-facecam';
     drawPreviewFrame();
   }
 
@@ -537,6 +575,9 @@
     $('focusX').value = 50; $('focusXVal').textContent = 'Centre';
     $('focusY').value = 50; $('focusYVal').textContent = 'Centre';
     $('zoom').value = 100; $('zoomVal').textContent = '1.00×';
+    $('camCorner').value = 'top-right';
+    $('camSize').value = 30; $('camSizeVal').textContent = '30%';
+    $('splitRatio').value = 36; $('splitRatioVal').textContent = '36%';
     drawPreviewFrame();
   }
 
@@ -576,6 +617,10 @@
     });
     $('layoutSel').addEventListener('change', onLayoutChange);
     $('barColor').addEventListener('input', drawPreviewFrame);
+    $('camCorner').addEventListener('change', drawPreviewFrame);
+    $('camSize').addEventListener('input', function () { $('camSizeVal').textContent = this.value + '%'; drawPreviewFrame(); });
+    $('splitRatio').addEventListener('input', function () { $('splitRatioVal').textContent = this.value + '%'; drawPreviewFrame(); });
+    $('audioGain').addEventListener('input', function () { $('audioGainVal').textContent = this.value + '%'; });
     $('focusX').addEventListener('input', function () { $('focusXVal').textContent = focusLabel(Number(this.value), 'Left', 'Right'); drawPreviewFrame(); });
     $('focusY').addEventListener('input', function () { $('focusYVal').textContent = focusLabel(Number(this.value), 'Top', 'Bottom'); drawPreviewFrame(); });
     $('zoom').addEventListener('input', function () { $('zoomVal').textContent = (Number(this.value) / 100).toFixed(2) + '×'; drawPreviewFrame(); });
@@ -603,8 +648,20 @@
       if (chrome.runtime && chrome.runtime.openOptionsPage) chrome.runtime.openOptionsPage();
       else window.open('../options/options.html', '_blank');
     });
+    var scModal = $('shortcutsModal');
+    function toggleShortcutsModal() {
+      if (!scModal) return;
+      if (scModal.open) scModal.close();
+      else if (scModal.showModal) scModal.showModal();
+    }
+    $('openShortcuts').addEventListener('click', toggleShortcutsModal);
+    $('closeShortcuts').addEventListener('click', function () { if (scModal) scModal.close(); });
+    if (scModal) {
+      scModal.addEventListener('click', function (e) { if (e.target === scModal) scModal.close(); });
+    }
     document.addEventListener('keydown', function (e) {
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+      if (e.key === '?') { e.preventDefault(); toggleShortcutsModal(); return; }
       if (!state.clip) return;
       if (e.code === 'Space') { e.preventDefault(); state.playing ? pausePreview() : playPreview(); }
       else if (e.key === 'i' || e.key === 'I') { e.preventDefault(); setTrim(globalTime(), state.trimEnd, 'start'); }

@@ -12,7 +12,7 @@
     el.textContent = msg;
     el.className = 'toast show' + (isError ? ' error' : '');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.className = 'toast'; }, ms || 3000);
+    toastTimer = setTimeout(function () { el.className = 'toast'; }, ms || 3200);
   }
 
   function isRumble(url) {
@@ -25,33 +25,57 @@
     return chrome.tabs.sendMessage(tab.id, { type: type }).catch(function () { return null; });
   }
 
+  function syncTabCaptureButtons(isTabRec) {
+    $('tabCaptureBtn').hidden = !!isTabRec;
+    $('tabStopBtn').hidden = !isTabRec;
+  }
+
   function refreshStatus() {
-    return send('rc:status').then(function (st) {
+    return Promise.all([
+      send('rc:status'),
+      new Promise(function (resolve) {
+        chrome.runtime.sendMessage({ type: 'rc:tab-capture-status' }, function (resp) {
+          void chrome.runtime.lastError;
+          resolve(resp || { recording: false });
+        });
+      })
+    ]).then(function (res) {
+      var st = res[0], tabCap = res[1];
       pageStatus = st;
+      var isTabRec = !!(tabCap && tabCap.recording) || !!(st && st.tabRecording);
+      syncTabCaptureButtons(isTabRec);
+
       if (st && st.ok) {
+        $('reloadBox').hidden = true;
         $('modeBadge').hidden = !st.live;
-        $('statusLine').textContent = !st.hasVideo
-          ? 'Browse to a video to clip'
-          : (st.live ? 'Live stream detected' : 'Ready to clip');
+        $('statusLine').textContent = isTabRec
+          ? 'Recording tab…'
+          : (!st.hasVideo ? 'Browse to a video to clip' : (st.live ? 'Live stream detected' : 'Ready to clip'));
         $('videoTitle').textContent = (st.meta && st.meta.title) || '';
         $('videoTitle').hidden = !st.hasVideo;
         var pct = Math.min(100, ((st.bufferedSec || 0) / Math.max(1, settings.clipLengthSec)) * 100);
         $('bufFill').style.width = st.captureAvailable ? (pct + '%') : '0%';
-        $('bufferHint').textContent = !st.hasVideo
-          ? 'No active video player on this page.'
-          : (st.captureAvailable
-            ? ('Replay buffer: ~' + st.bufferedSec + 's / ' + settings.clipLengthSec + 's' + (st.recording ? ' · recording…' : ''))
-            : 'Direct capture unavailable on this player.');
-        $('fallbackBox').hidden = !st.hasVideo || st.captureAvailable;
+        $('bufferHint').textContent = isTabRec
+          ? 'Tab recording in progress — see countdown on the page.'
+          : (!st.hasVideo
+            ? 'No active video player on this page.'
+            : (st.captureAvailable
+              ? ('Replay buffer: ~' + st.bufferedSec + 's / ' + settings.clipLengthSec + 's' + (st.recording ? ' · recording…' : ''))
+              : 'Direct capture unavailable on this player.'));
+        $('fallbackBox').hidden = !isTabRec && (!st.hasVideo || st.captureAvailable);
         $('clipLast').disabled = !st.hasVideo;
         $('recordNext').disabled = !st.hasVideo;
-        $('recordNextLabel').innerHTML = st.recording
+        $('recordNextLabel').innerHTML = (st.recording || isTabRec)
           ? 'Stop &amp; save'
           : 'Record <span class="len">' + settings.clipLengthSec + '</span>s';
       } else {
+        $('reloadBox').hidden = false;
+        $('fallbackBox').hidden = !isTabRec;
         $('modeBadge').hidden = true;
+        $('clipLast').disabled = true;
+        $('recordNext').disabled = true;
         $('statusLine').textContent = 'Reload the Rumble tab to activate';
-        $('bufferHint').textContent = 'If you just installed or updated, refresh the tab once.';
+        $('bufferHint').textContent = 'Just installed or updated? Click Reload below once.';
         $('bufFill').style.width = '0%';
       }
     });
@@ -97,40 +121,76 @@
     });
   }
 
+  function launchTabCapture(payload) {
+    syncTabCaptureButtons(true);
+    chrome.runtime.sendMessage(Object.assign({ type: 'rc:start-tab-capture' }, payload), function (resp) {
+      void chrome.runtime.lastError;
+      if (resp && resp.ok) {
+        toast('Recording this tab for ' + payload.seconds + 's — see countdown on page.', false, 4500);
+        setTimeout(refreshStatus, 500);
+      } else {
+        syncTabCaptureButtons(false);
+        toast('Tab capture failed: ' + ((resp && resp.error) || 'unknown error'), true, 6000);
+      }
+    });
+  }
+
   function startTabCapture() {
-    // Optional permission must be requested from a user gesture — this click.
-    chrome.permissions.request({ permissions: ['tabCapture'] }, function (granted) {
-      if (!granted) { toast('Tab capture permission is needed for the fallback recorder.', true, 5000); return; }
-      $('tabCaptureBtn').hidden = true; $('tabStopBtn').hidden = false;
-      toast('Recording this tab for ' + settings.clipLengthSec + 's — keep it playing. The editor opens when done.', false, 6000);
-      chrome.runtime.sendMessage({
-        type: 'rc:start-tab-capture',
-        seconds: settings.clipLengthSec,
-        rect: pageStatus ? pageStatus.rect : null,
-        meta: pageStatus ? pageStatus.meta : null
-      }, function (resp) {
-        $('tabCaptureBtn').hidden = false; $('tabStopBtn').hidden = true;
-        if (resp && resp.ok) { toast('Tab clip saved.'); refreshRecent(); }
-        else toast('Tab capture failed: ' + ((resp && resp.error) || 'unknown'), true, 6000);
+    var payload = {
+      tabId: tab ? tab.id : null,
+      seconds: settings.clipLengthSec,
+      rect: pageStatus ? pageStatus.rect : null,
+      meta: pageStatus ? pageStatus.meta : (tab ? { title: tab.title || 'Rumble clip', channel: '', pageUrl: tab.url || '' } : null),
+      at: Date.now()
+    };
+    // Check permission first: if not granted yet, persist pending capture so
+    // background.js resumes it automatically via chrome.permissions.onAdded
+    // even if Chrome's permission prompt closes this popup!
+    chrome.permissions.contains({ permissions: ['tabCapture'] }, function (has) {
+      if (has) {
+        launchTabCapture(payload);
+        return;
+      }
+      chrome.storage.local.set({ rcPendingTabCapture: payload }, function () {
+        chrome.permissions.request({ permissions: ['tabCapture'] }, function (granted) {
+          if (!granted) {
+            chrome.storage.local.remove('rcPendingTabCapture');
+            toast('Tab capture permission is needed for the fallback recorder.', true, 5000);
+            return;
+          }
+          // If the popup survived the prompt, clear pending and start immediately.
+          chrome.storage.local.remove('rcPendingTabCapture');
+          launchTabCapture(payload);
+        });
       });
     });
   }
 
   function wire() {
+    $('reloadTabBtn').addEventListener('click', function () {
+      if (!tab) return;
+      chrome.tabs.reload(tab.id, {}, function () { window.close(); });
+    });
     $('clipLast').addEventListener('click', function () {
-      send('rc:clip-last').then(function () { toast('Clipping… watch the page for confirmation.'); setTimeout(refreshRecent, 1500); });
+      send('rc:clip-last').then(function (r) {
+        if (!r) { toast('Reload the Rumble tab once to activate.', true); return; }
+        toast('Clipping… watch the page for confirmation.');
+        setTimeout(refreshRecent, 1500);
+      });
     });
     $('recordNext').addEventListener('click', function () {
       var recording = pageStatus && pageStatus.recording;
-      send(recording ? 'rc:stop-record' : 'rc:record-next').then(function () {
+      send(recording ? 'rc:stop-record' : 'rc:record-next').then(function (r) {
+        if (!r) { toast('Reload the Rumble tab once to activate.', true); return; }
         toast(recording ? 'Saving clip…' : 'Recording the next ' + settings.clipLengthSec + 's on the page.');
         setTimeout(refreshStatus, 600);
       });
     });
     $('tabCaptureBtn').addEventListener('click', startTabCapture);
     $('tabStopBtn').addEventListener('click', function () {
-      chrome.runtime.sendMessage({ type: 'rc:stop-tab-capture' }, function () {
-        $('tabCaptureBtn').hidden = false; $('tabStopBtn').hidden = true;
+      chrome.runtime.sendMessage({ type: 'rc:stop-tab-capture', save: true }, function () {
+        syncTabCaptureButtons(false);
+        toast('Saving tab recording…');
       });
     });
     document.querySelectorAll('.seg-btn').forEach(function (b) {

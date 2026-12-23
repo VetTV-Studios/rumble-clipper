@@ -54,14 +54,34 @@
       .replace(/[\\/:*?"<>|]+/g, '-');
   }
 
-  /** Pick the best MediaRecorder mime type the browser actually supports. */
+  /** Pick the best MediaRecorder mime type for FINAL exports. */
   function pickMimeType(preferMp4) {
     if (typeof MediaRecorder === 'undefined') return '';
     var candidates = preferMp4
-      ? ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4',
+      ? ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/mp4;codecs=avc1.640028,mp4a.40.2',
          'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
       : ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm',
-         'video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4'];
+         'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4'];
+    for (var i = 0; i < candidates.length; i++) {
+      try { if (MediaRecorder.isTypeSupported(candidates[i])) return candidates[i]; } catch (e) { /* keep trying */ }
+    }
+    return '';
+  }
+
+  /**
+   * Pick the most resilient MediaRecorder mime type for INTERMEDIATE raw capture
+   * (replay buffer, live forward recording, tabCapture). WebM handles variable
+   * framerate MSE live streams, 1080p60/1440p, and muted/video-only streams far
+   * more reliably than strict H.264 MP4; final export still encodes to MP4.
+   */
+  function pickCaptureMimeType() {
+    if (typeof MediaRecorder === 'undefined') return '';
+    var candidates = [
+      'video/webm;codecs=vp8,opus',
+      'video/webm;codecs=vp9,opus',
+      'video/webm',
+      'video/mp4'
+    ];
     for (var i = 0; i < candidates.length; i++) {
       try { if (MediaRecorder.isTypeSupported(candidates[i])) return candidates[i]; } catch (e) { /* keep trying */ }
     }
@@ -73,7 +93,7 @@
   var api = {
     formatTime: formatTime, formatTimeFine: formatTimeFine, formatBytes: formatBytes,
     slugify: slugify, clamp: clamp, uid: uid, clipFilename: clipFilename,
-    pickMimeType: pickMimeType, extForMime: extForMime
+    pickMimeType: pickMimeType, pickCaptureMimeType: pickCaptureMimeType, extForMime: extForMime
   };
   global.RCUtil = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

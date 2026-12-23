@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://chromewebstore.google.com/detail/clipper-for-rumble-%E2%80%94-30s/djjlglionakjglaomeghnnkohdblnaee"><img src="https://img.shields.io/badge/Chrome_Web_Store-Install_Extension-8dc63f?style=for-the-badge&logo=googlechrome&logoColor=091205" alt="Install from Chrome Web Store"></a>
   <a href="https://www.vettvstudios.com/rumble-clipper"><img src="https://img.shields.io/badge/Website-vettvstudios.com-162117?style=for-the-badge&labelColor=0e1510" alt="Official Product Page"></a>
-  <a href="https://github.com/VetTV-Studios/rumble-clipper/releases/latest"><img src="https://img.shields.io/badge/Release-v1.2.1-162117?style=for-the-badge&labelColor=0e1510" alt="Release v1.2.1"></a>
+  <a href="https://github.com/VetTV-Studios/rumble-clipper/releases/latest"><img src="https://img.shields.io/badge/Release-v1.2.2-162117?style=for-the-badge&labelColor=0e1510" alt="Release v1.2.2"></a>
   <a href="PRIVACY.md"><img src="https://img.shields.io/badge/Privacy-Zero_Tracking-162117?style=for-the-badge&labelColor=0e1510" alt="Zero Tracking"></a>
   <br>
   <a href="https://dev.azure.com/vet0298/VetTV-Studios/_build?definitionId=5"><img src="https://dev.azure.com/vet0298/VetTV-Studios/_apis/build/status%2FVetTV-Studios.rumble-clipper?branchName=main" alt="Azure Pipelines Build Status"></a>
@@ -58,6 +58,12 @@
 | `S` | Clip Studio | Toggle Shorts / Reels / TikTok safe-zone guides |
 
 ---
+
+## What's New in v1.2.2
+
+- **Fixed `0 B` MP4 export bug on Windows Chrome:** Switched `pickMimeType(true)` to prefer Chrome's native `'video/mp4'` (`avc1,opus`) instead of `mp4a.40.2` (which Windows Chrome marks as supported even when the AAC encoder fails with `0 B`), added `recorder.onerror` + empty-blob guards in `exporter.js`, and added live MP4 E2E tests in `test/harness.html`.
+- **Cleaner Rumble channel attribution & reliable thumbnails:** Stripped Rumble's nested `Verified` / follower-count text from channel names and ensured `captureThumbnail` waits for a decoded frame (`readyState >= 2`).
+- **Transient tab-drag resilience:** Added retry + error handling (`safeCreateTab`) in `background.js` so `chrome.tabs.create` never throws uncaught errors during tab drags.
 
 ## What's New in v1.2.1
 

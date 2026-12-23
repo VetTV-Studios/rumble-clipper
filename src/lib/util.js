@@ -54,14 +54,17 @@
       .replace(/[\\/:*?"<>|]+/g, '-');
   }
 
-  /** Pick the best MediaRecorder mime type for FINAL exports. */
+  /** Pick the best MediaRecorder mime type for FINAL exports.
+   * Note: bare 'video/mp4' lets Chrome pick its working native H.264 + Opus/AAC
+   * muxer instead of forcing 'mp4a.40.2' (which Chrome reports as supported on
+   * Windows even when MediaFoundation AAC rejects the stream with 0 bytes!). */
   function pickMimeType(preferMp4) {
     if (typeof MediaRecorder === 'undefined') return '';
     var candidates = preferMp4
-      ? ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/mp4;codecs=avc1.640028,mp4a.40.2',
+      ? ['video/mp4', 'video/mp4;codecs=avc1.42E01E,opus', 'video/mp4;codecs=avc1.640028,mp4a.40.2',
          'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
       : ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm',
-         'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4'];
+         'video/mp4', 'video/mp4;codecs=avc1.42E01E,opus'];
     for (var i = 0; i < candidates.length; i++) {
       try { if (MediaRecorder.isTypeSupported(candidates[i])) return candidates[i]; } catch (e) { /* keep trying */ }
     }

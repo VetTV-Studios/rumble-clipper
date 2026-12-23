@@ -3,13 +3,24 @@
 Everything to paste into the [Developer Dashboard](https://chrome.google.com/webstore/devconsole).
 
 - **Live listing:** https://chromewebstore.google.com/detail/clipper-for-rumble-%E2%80%94-30s/djjlglionakjglaomeghnnkohdblnaee
-- **Upload package:** `dist/rumble-clipper-v1.2.1.zip` (generated via `npm run package`)
+- **Upload package:** `dist/rumble-clipper-v1.2.2.zip` (generated via `npm run package`)
 - **Promo tile (440×280):** `docs/assets/promo-tile-440x280.png`
 - **Homepage / Showcase:** https://www.vettvstudios.com/rumble-clipper (GitHub Pages mirror: https://vettv-studios.github.io/rumble-clipper/)
 
 > **Policy note (Yellow Argon compliance):** The detailed description below avoids lists of third-party social brand names and repetitive keywords so it complies cleanly with Chrome Web Store metadata / keyword-spam policies.
 
-## What's new in v1.2.1 (paste into "What's new" / release notes)
+## What's new in v1.2.2 (paste into "What's new" / release notes)
+
+```
+v1.2.2 — Fixed MP4 0 B Export Bug, Zero-Skip Live Capture & Creator Studio Pack
+• Fixed MP4 exports producing 0 B files on Windows Chrome (switched default MP4 mimeType to Chrome's native 'video/mp4' instead of failing 'mp4a.40.2' AAC strings, added MediaRecorder error detection & 0 B rejection).
+• Fixed live-stream playback stuttering when clicking Record 30s (30fps capture cap, GPU-accelerated H.264 WebM capture, single-encoder lock, zero-seam continuous replay buffer, and always-available Zero-Stutter Tab Capture in the popup).
+• Upgraded Clip Studio export engine with a 50× faster offscreen blur backdrop, 30fps frame pacing, reliable video-frame thumbnails, and cleaner Rumble channel-name extraction (removes "Verified" and follower counts from captions).
+• Fixed transient Chrome "Tabs cannot be edited right now" service worker errors with automatic retry.
+• Includes the full Creator Studio Pack: Split-screen Facecam 9:16 layout, audio boost/normalization/0.25s edge fades, auto-cleanup retention cap + clip pinning (★), and Keyboard Shortcuts (?) modal.
+```
+
+## What's new in v1.2.1 (previous build)
 
 ```
 v1.2.1 — Smooth Zero-Skip Live Capture & Fast Export Engine

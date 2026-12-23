@@ -74,9 +74,9 @@ async function main() {
     }
   }
 
-  await tryExport('9x16', 'fit-blur', 2);
-  await tryExport('16x9', 'fill', 1.5);
-  await tryExport('9x16', 'split-facecam', 1.5, { camCorner: 'top-right', camSize: 0.30, splitRatio: 0.36, audioGain: 1.5, audioNormalize: true, audioFade: true });
+  await tryExport('9x16', 'fit-blur', 1.6, { preferMp4: true });
+  await tryExport('16x9', 'fill', 1.5, { preferMp4: true });
+  await tryExport('9x16', 'split-facecam', 1.5, { preferMp4: false, camCorner: 'top-right', camSize: 0.30, splitRatio: 0.36, audioGain: 1.5, audioNormalize: true, audioFade: true });
   done();
 }
 main().catch(e => { log('harness error', false, e.message); done(); });

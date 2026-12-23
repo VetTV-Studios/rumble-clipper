@@ -528,13 +528,23 @@
       var tracks = canvasStream.getVideoTracks().slice().concat(audio.tracks);
       var combined = new MediaStream(tracks);
       var mime = U.pickMimeType(opts.preferMp4);
-      var recorder = new MediaRecorder(combined, {
-        mimeType: mime || undefined,
-        videoBitsPerSecond: opts.videoBitsPerSecond || 8000000,
-        audioBitsPerSecond: 192000
-      });
+      var recorder;
+      try {
+        recorder = new MediaRecorder(combined, {
+          mimeType: mime || undefined,
+          videoBitsPerSecond: opts.videoBitsPerSecond || 8000000,
+          audioBitsPerSecond: 128000
+        });
+      } catch (recErr) {
+        mime = U.pickMimeType(false);
+        recorder = new MediaRecorder(combined, mime ? { mimeType: mime } : undefined);
+      }
       var chunks = [];
+      var recorderError = null;
       recorder.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+      recorder.onerror = function (e) {
+        recorderError = (e && e.error && e.error.message) || 'MediaRecorder encoding error';
+      };
       var stopped = new Promise(function (res) { recorder.onstop = res; });
 
       recorder.start(500);
@@ -611,7 +621,14 @@
       try { video.pause(); video.removeAttribute('src'); video.load(); if (video.parentNode) video.parentNode.removeChild(video); } catch (e) { /* noop */ }
       if (preloaded) URL.revokeObjectURL(preloaded.url);
       if (cancelled) throw new Error('Export cancelled');
-      return new Blob(chunks, { type: recorder.mimeType || mime || 'video/webm' });
+      var outBlob = new Blob(chunks, { type: recorder.mimeType || mime || 'video/webm' });
+      if (recorderError && outBlob.size < 2000) {
+        throw new Error('Encoder error (' + recorderError + '). Try switching File type to WebM.');
+      }
+      if (outBlob.size < 1000) {
+        throw new Error('Export produced an empty file (0 B). Try switching File type to WebM.');
+      }
+      return outBlob;
     })();
 
     return { promise: promise, cancel: function () { cancelled = true; }, size: size };
@@ -643,22 +660,32 @@
     var durations = probed.map(function (p) { return p.duration; });
     var loc = locateTime(durations, tSec || 0);
     var video = document.createElement('video');
-    video.muted = true; video.playsInline = true;
-    return loadSegment(video, blobs[loc.index]).then(function (loaded) {
-      return seek(video, Math.min(loc.offset, Math.max(0, (durations[loc.index] || 1) - 0.1))).then(function () {
-        var c = document.createElement('canvas');
-        var scale = Math.min(1, 320 / (video.videoWidth || 320));
-        c.width = Math.round((video.videoWidth || 320) * scale);
-        c.height = Math.round((video.videoHeight || 180) * scale);
-        c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
-        return new Promise(function (res) { c.toBlob(res, 'image/jpeg', 0.72); });
-      }).then(function (blob) {
-        URL.revokeObjectURL(loaded.url);
-        return blob;
-      }, function (err) {
-        URL.revokeObjectURL(loaded.url);
-        throw err;
-      });
+    video.muted = true; video.playsInline = true; video.preload = 'auto';
+    return loadSegment(video, blobs[loc.index], true).then(function (loaded) {
+      var waitFrame = function () {
+        if (video.readyState >= 2) return Promise.resolve();
+        return new Promise(function (res) {
+          var onData = function () { video.removeEventListener('loadeddata', onData); res(); };
+          video.addEventListener('loadeddata', onData);
+          setTimeout(res, 1500);
+        });
+      };
+      return seek(video, Math.min(loc.offset, Math.max(0, (durations[loc.index] || 1) - 0.1)))
+        .then(waitFrame)
+        .then(function () {
+          var c = document.createElement('canvas');
+          var scale = Math.min(1, 320 / (video.videoWidth || 320));
+          c.width = Math.round((video.videoWidth || 320) * scale);
+          c.height = Math.round((video.videoHeight || 180) * scale);
+          c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+          return new Promise(function (res) { c.toBlob(res, 'image/jpeg', 0.72); });
+        }).then(function (blob) {
+          URL.revokeObjectURL(loaded.url);
+          return blob;
+        }, function (err) {
+          URL.revokeObjectURL(loaded.url);
+          throw err;
+        });
     });
   }
 

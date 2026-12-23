@@ -99,6 +99,17 @@
     return out;
   }
 
+  function cleanChannelName(raw) {
+    if (!raw) return '';
+    // Strip Rumble's nested badge/follower lines (e.g. "Joker Effect\nVerified\n2.78K followers").
+    var first = String(raw).split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean)[0] || '';
+    return first
+      .replace(/\bVerified\b.*$/i, '')
+      .replace(/\b[\d.,]+\s*[KMB]?\s*followers?\b.*$/i, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
   function pageMeta() {
     var ld = parseJsonLdMeta();
     var title = '';
@@ -109,20 +120,21 @@
       title = h1 ? h1.textContent.trim() : (ld.title || document.title);
     }
     title = title.replace(/\s*[-|]\s*Rumble\s*$/i, '').trim();
-    var channel = '';
-    var ch = document.querySelector(
-      '[rel="author"], .media-by--a, a.media-by--a, .media-heading a, a[data-testid="channel-name"], ' +
-      '.channel-header--title, .channel-name, .video-poster a, [itemprop="author"] [itemprop="name"]'
-    );
-    if (ch) channel = ch.textContent.trim();
-    if (!channel && ld.channel) channel = ld.channel;
+    var channel = cleanChannelName(ld.channel);
+    if (!channel) {
+      var ch = document.querySelector(
+        '.media-by--a, a.media-by--a, .channel-header--title, [rel="author"], ' +
+        'a[data-testid="channel-name"], .channel-name, .media-heading a, .video-poster a, [itemprop="author"] [itemprop="name"]'
+      );
+      if (ch) channel = cleanChannelName(ch.textContent);
+    }
     if (!channel) {
       var metaAuthor = document.querySelector('meta[name="author"]');
-      if (metaAuthor) channel = (metaAuthor.getAttribute('content') || '').trim();
+      if (metaAuthor) channel = cleanChannelName(metaAuthor.getAttribute('content'));
     }
     if (!channel) {
       var m = location.pathname.match(/^\/(?:c|user)\/([^/]+)/) || document.title.match(/by\s+(.+?)\s+on Rumble/i);
-      if (m) channel = decodeURIComponent(m[1]);
+      if (m) channel = cleanChannelName(decodeURIComponent(m[1]));
     }
     return { title: title || 'Rumble clip', channel: channel, pageUrl: location.href };
   }

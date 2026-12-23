@@ -19,17 +19,30 @@ function sendToTab(tabId, message) {
   return chrome.tabs.sendMessage(tabId, message).catch(function () { return null; });
 }
 
+function safeCreateTab(props, retriesLeft) {
+  var left = retriesLeft == null ? 3 : retriesLeft;
+  return chrome.tabs.create(props).catch(function (err) {
+    var msg = String((err && err.message) || err || '');
+    if (left > 0 && /cannot be edited right now|dragging/i.test(msg)) {
+      return new Promise(function (resolve) {
+        setTimeout(function () { resolve(safeCreateTab(props, left - 1)); }, 250);
+      });
+    }
+    return null;
+  });
+}
+
 function sendToActiveRumbleTab(message) {
   return chrome.tabs.query({ active: true, currentWindow: true }).then(function (tabs) {
     var tab = tabs[0];
     if (!tab || !isRumbleTab(tab)) return null;
     return sendToTab(tab.id, message);
-  });
+  }).catch(function () { return null; });
 }
 
 function openEditor(clipId) {
   var url = chrome.runtime.getURL(EDITOR_PATH) + (clipId ? '?clip=' + encodeURIComponent(clipId) : '');
-  return chrome.tabs.create({ url: url, active: true });
+  return safeCreateTab({ url: url, active: true });
 }
 
 function setBadge(text, color, persist) {
@@ -58,7 +71,7 @@ chrome.runtime.onInstalled.addListener(function (details) {
     });
   });
   if (details.reason === 'install') {
-    chrome.tabs.create({ url: chrome.runtime.getURL('src/options/options.html') + '?welcome=1' });
+    safeCreateTab({ url: chrome.runtime.getURL('src/options/options.html') + '?welcome=1' });
   }
 });
 
@@ -103,7 +116,10 @@ if (chrome.permissions && chrome.permissions.onAdded) {
 chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
   if (!msg || !msg.type) return;
   if (msg.type === 'rc:open-editor') {
-    openEditor(msg.clipId).then(function () { sendResponse({ ok: true }); });
+    openEditor(msg.clipId).then(
+      function () { sendResponse({ ok: true }); },
+      function (e) { sendResponse({ ok: false, error: String((e && e.message) || e) }); }
+    );
     return true;
   }
   if (msg.type === 'rc:clip-created') {

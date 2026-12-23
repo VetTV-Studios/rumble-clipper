@@ -25,6 +25,7 @@ eq(U.clipFilename({ title: 'Epic Moment', durationSec: 30, formatLabel: '16x9', 
 ok(!/[\\/:*?"<>|]/.test(U.clipFilename({ title: 'a/b:c', durationSec: 5, formatLabel: '1x1' })), 'filename sanitised');
 eq(U.extForMime('video/mp4;codecs=avc1'), 'mp4', 'ext mp4');
 eq(U.extForMime('video/webm;codecs=vp9,opus'), 'webm', 'ext webm');
+ok(typeof U.pickCaptureMimeType === 'function', 'pickCaptureMimeType exported');
 
 /* ---- output sizes: vertical + horizontal ---- */
 let v = M.outputSize(1920, 1080, '9x16');

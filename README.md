@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://chromewebstore.google.com/detail/clipper-for-rumble-%E2%80%94-30s/djjlglionakjglaomeghnnkohdblnaee"><img src="https://img.shields.io/badge/Chrome_Web_Store-Install_Extension-8dc63f?style=for-the-badge&logo=googlechrome&logoColor=091205" alt="Install from Chrome Web Store"></a>
   <a href="https://www.vettvstudios.com/rumble-clipper"><img src="https://img.shields.io/badge/Website-vettvstudios.com-162117?style=for-the-badge&labelColor=0e1510" alt="Official Product Page"></a>
-  <a href="https://github.com/VetTV-Studios/rumble-clipper/releases/latest"><img src="https://img.shields.io/badge/Release-v1.1.0-162117?style=for-the-badge&labelColor=0e1510" alt="Release v1.1.0"></a>
+  <a href="https://github.com/VetTV-Studios/rumble-clipper/releases/latest"><img src="https://img.shields.io/badge/Release-v1.2.0-162117?style=for-the-badge&labelColor=0e1510" alt="Release v1.2.0"></a>
   <a href="PRIVACY.md"><img src="https://img.shields.io/badge/Privacy-Zero_Tracking-162117?style=for-the-badge&labelColor=0e1510" alt="Zero Tracking"></a>
   <br>
   <a href="https://dev.azure.com/vet0298/VetTV-Studios/_build?definitionId=5"><img src="https://dev.azure.com/vet0298/VetTV-Studios/_apis/build/status%2FVetTV-Studios.rumble-clipper?branchName=main" alt="Azure Pipelines Build Status"></a>
@@ -58,6 +58,17 @@
 | `S` | Clip Studio | Toggle Shorts / Reels / TikTok safe-zone guides |
 
 ---
+
+## What's New in v1.2.0
+
+- **Live stream capture & Tab Capture reliability fixes:**
+  - Switched intermediate replay buffer, forward recording, and tab-capture recording to resilient WebM (`video/webm;codecs=vp8,opus` with automatic browser-default fallback + `onerror` recovery) so 60fps/MSE or muted live streams no longer fail silently or flash-close the recording bar.
+  - Replay buffer now auto-retries on `playing`/`loadeddata`/`canplay` and every 1s after slow HLS starts or pre-roll ads, and clicking **Clip last 30s** on a live stream with `< 1s` buffered starts live recording immediately instead of aborting.
+  - Fixed Chrome closing the popup during `tabCapture` permission requests: `background.js` now resumes the pending tab capture automatically via `chrome.permissions.onAdded` and displays a live countdown pill right on the Rumble page, plus a one-click **Reload Rumble tab** button in the popup for freshly installed extensions.
+- **Split-Screen Facecam `9:16` layout:** Crop any corner facecam into the top panel above the main video with adjustable cam crop and split height.
+- **Audio boost, loudness normalization & smooth `0.25s` edge fades:** Boost quiet streams (`50%–200%`), apply gentle dynamics compression, and fade clip boundaries cleanly.
+- **Auto-cleanup retention cap & clip pinning:** Optionally cap local storage to the last 10 / 25 / 50 unpinned clips in Settings while starring favorite clips (`★`) in Clip Studio to protect them.
+- **Hardened Rumble metadata detection & `?` Shortcuts modal:** Expanded DOM + JSON-LD `VideoObject` fallbacks and an in-studio shortcuts modal.
 
 ## What's New in v1.1.0
 
